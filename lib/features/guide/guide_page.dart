@@ -92,8 +92,10 @@ class _GuidePageState extends ConsumerState<GuidePage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(32, 150, 32, 24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Sélecteur de jour.
-          Row(children: [
+          // Sélecteur de jour (défile si les noms de jours sont longs).
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
             _RoundBtn(icon: Icons.chevron_left_rounded, onTap: _day > -past ? () => _setDay(_day - 1) : null),
             const SizedBox(width: 10),
             for (var d = -past; d < 3; d++) ...[
@@ -111,7 +113,8 @@ class _GuidePageState extends ConsumerState<GuidePage> {
               const SizedBox(width: 10),
             ],
             _RoundBtn(icon: Icons.chevron_right_rounded, onTap: _day < 2 ? () => _setDay(_day + 1) : null),
-          ]),
+            ]),
+          ),
           const SizedBox(height: 16),
           Expanded(
             child: Container(
