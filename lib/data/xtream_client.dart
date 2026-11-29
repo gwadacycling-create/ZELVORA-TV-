@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/background.dart';
 import '../domain/channel.dart';
+import '../domain/country.dart';
 import '../domain/vod.dart';
 
 class XtreamException implements Exception {
@@ -138,18 +139,21 @@ class XtreamClient {
         final icon = '${s['stream_icon'] ?? ''}'.trim();
         final epg = '${s['epg_channel_id'] ?? ''}'.trim();
         final archive = '${s['tv_archive'] ?? ''}' == '1' ? int.tryParse('${s['tv_archive_duration'] ?? ''}') ?? 0 : 0;
+        final name = '${s['name'] ?? 'Chaîne $id'}'.trim();
+        final group = names['${s['category_id']}'] ?? '';
         out.add(Channel(
-          name: '${s['name'] ?? 'Chaîne $id'}'.trim(),
+          name: name,
           url: _streamUrl(b, user, pass, id, ext),
-          group: names['${s['category_id']}'] ?? '',
+          group: group,
           logo: icon.isEmpty || icon == 'null' ? null : icon,
           tvgId: epg.isEmpty || epg == 'null' ? null : epg,
           archiveDays: archive,
           catchup: archive > 0 ? _catchupUrl(b, user, pass, id) : null,
           catchupOffsetMin: archive > 0 ? offset : null,
+          country: Country.detect(name: name, group: group, tvgId: epg.isEmpty || epg == 'null' ? null : epg),
         ));
       }
-      return out;
+      return Country.sortChannels(out);
     });
   }
 

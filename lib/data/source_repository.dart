@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/background.dart';
 import '../domain/channel.dart';
+import '../domain/country.dart';
 import '../domain/iptv_source.dart';
 import 'm3u_parser.dart';
 import 'xtream_client.dart';
@@ -135,7 +136,7 @@ class SourceRepository {
     final id = source.id;
     final (epg, channels) = await inBackground(() async {
       final text = await content();
-      return (M3uParser.epgUrl(text), [for (final c in M3uParser.parse(text)) c.withSource(id)]);
+      return (M3uParser.epgUrl(text), Country.sortChannels([for (final c in M3uParser.parse(text)) c.withSource(id)]));
     });
     if (epg != null) _epgUrls[source.id] = epg;
     if (channels.isEmpty) {

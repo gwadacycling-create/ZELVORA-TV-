@@ -6,7 +6,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/channel_tiles.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/visuals.dart';
+import '../../core/widgets/country_flag.dart';
 import '../../domain/channel.dart';
+import '../../domain/country.dart';
 import '../../state/library_state.dart';
 import '../../state/sources_state.dart';
 import '../player/playback.dart';
@@ -139,19 +141,41 @@ class _Categories extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(liveFilterProvider).category;
-    final cats = data.categories;
+    // Chaînes regroupées par pays (France et Royaume-Uni en tête),
+    // puis les catégories d'origine de la playlist.
+    final countries = data.countries;
+    final groups = data.categories;
     return Material(
       type: MaterialType.transparency,
       child: ListView.separated(
         padding: const EdgeInsets.only(top: 6, bottom: 6, left: 2, right: 2),
-        itemCount: cats.length + 1,
+        itemCount: countries.length + 2 + groups.length,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
-          final cat = i == 0 ? null : cats[i - 1];
+          if (i == countries.length + 1) {
+            return const Padding(
+              padding: EdgeInsets.only(top: 14, left: 4),
+              child: Text('Catégories de la playlist',
+                  style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700, fontSize: 14)),
+            );
+          }
+          if (i > countries.length + 1) {
+            final g = groups[i - countries.length - 2];
+            return _CategoryCard(
+              label: g,
+              icon: categoryIcon(g),
+              count: data.byCategory[g]?.length ?? 0,
+              selected: g == selected,
+              onTap: () => ref.read(liveFilterProvider.notifier).setCategory(g),
+            );
+          }
+          final code = i == 0 ? null : countries[i - 1];
+          final cat = code == null ? null : countryFilter(code);
           return _CategoryCard(
-            label: cat ?? 'Toutes les chaînes',
-            icon: cat == null ? Icons.grid_view_rounded : categoryIcon(cat),
-            count: cat == null ? data.channels.length : data.byCategory[cat]?.length ?? 0,
+            label: code == null ? 'Toutes les chaînes' : Country.label(code),
+            icon: Icons.grid_view_rounded,
+            leading: code == null ? null : CountryFlagIcon(code: code),
+            count: code == null ? data.channels.length : data.byCountry[code]?.length ?? 0,
             selected: cat == selected,
             onTap: () => ref.read(liveFilterProvider.notifier).setCategory(cat),
           );
@@ -162,9 +186,11 @@ class _Categories extends ConsumerWidget {
 }
 
 class _CategoryCard extends StatefulWidget {
-  const _CategoryCard({required this.label, required this.icon, required this.count, required this.selected, required this.onTap});
+  const _CategoryCard(
+      {required this.label, required this.icon, required this.count, required this.selected, required this.onTap, this.leading});
   final String label;
   final IconData icon;
+  final Widget? leading;
   final int count;
   final bool selected;
   final VoidCallback onTap;
@@ -198,7 +224,7 @@ class _CategoryCardState extends State<_CategoryCard> {
           boxShadow: sel ? AppColors.glow(0.35) : null,
         ),
         child: Row(children: [
-          Icon(widget.icon, color: Colors.white, size: 24),
+          widget.leading ?? Icon(widget.icon, color: Colors.white, size: 24),
           const SizedBox(width: 14),
           Expanded(
             child: Text(widget.label,

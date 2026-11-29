@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/source_repository.dart';
+import '../core/background.dart';
 import '../domain/channel.dart';
+import '../domain/country.dart';
 import 'parental_state.dart';
 import 'profile_state.dart';
 import '../domain/iptv_source.dart';
@@ -101,7 +103,22 @@ class ChannelsData {
   }();
 
   late final List<String> categories = byCategory.keys.toList(growable: false);
+
+  /// Chaînes rangées par pays (code -> chaînes de A à Z), calculé une seule fois.
+  late final Map<String, List<Channel>> byCountry = () {
+    final m = <String, List<Channel>>{};
+    for (final c in channels) {
+      (m[c.country] ??= []).add(c);
+    }
+    return m;
+  }();
+
+  /// Pays dans l'ordre d'affichage : France, Royaume-Uni, A à Z, puis « Autres ».
+  late final List<String> countries = byCountry.keys.toList()..sort((a, b) => Country.rank(a).compareTo(Country.rank(b)));
 }
+
+/// Filtre « pays » de l'écran TV en direct (distinct des catégories de la playlist).
+String countryFilter(String code) => 'pays:$code';
 
 final channelsProvider = FutureProvider<ChannelsData>((ref) async {
   final parental = ref.watch(hideAdultProvider);
@@ -119,13 +136,16 @@ final channelsProvider = FutureProvider<ChannelsData>((ref) async {
     }
   }));
   final vod = <Channel>[];
+  final filled = sources.where((s) => (cache[s.id] ?? const []).isNotEmpty).length;
   for (final s in sources) {
     for (final c in cache[s.id] ?? const <Channel>[]) {
       if (parental && isAdultContent(c.group, c.name)) continue;
       (_isVod(c.url) ? vod : all).add(c);
     }
   }
-  return ChannelsData(all, errors, vod);
+  // Chaque source est déjà rangée ; avec plusieurs sources, on range l'ensemble.
+  final sorted = filled > 1 ? await inBackground(() => Country.sortChannels(all)) : all;
+  return ChannelsData(sorted, errors, vod);
 });
 
 /// Filtre de l'écran TV en direct.
@@ -150,13 +170,14 @@ final visibleChannelsProvider = Provider<List<Channel>>((ref) {
   if (data == null) return const [];
   final f = ref.watch(liveFilterProvider);
   final q = f.query.trim().toLowerCase();
-  final base = f.category == null ? data.channels : data.byCategory[f.category] ?? const <Channel>[];
+  final cat = f.category;
+  final base = cat == null
+      ? data.channels
+      : cat.startsWith('pays:')
+          ? data.byCountry[cat.substring(5)] ?? const <Channel>[]
+          : data.byCategory[cat] ?? const <Channel>[];
   if (q.isEmpty) return base;
   return base.where((c) => c.name.toLowerCase().contains(q)).toList(growable: false);
 });
 
-bool _isVod(String url) {
-  if (!url.contains('/movie/') && !url.contains('/series/')) return false; // cas courant, sans analyse du lien
-  final p = Uri.tryParse(url)?.path ?? url;
-  return p.contains('/movie/') || p.contains('/series/');
-}
+bool _isVod(String url) => isVodUrl(url);
