@@ -86,10 +86,17 @@ class _SourceTile extends ConsumerWidget {
             },
             color: AppColors.accent),
         title: Text(source.name),
-        subtitle: Text(
-          '${source.kind == SourceKind.xtream ? 'Xtream Codes' : 'M3U'} · ${source.displayLocation}'
-          '${count != null ? ' · $count chaînes' : ''}',
-          style: const TextStyle(color: AppColors.textSecondary),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${source.kind == SourceKind.xtream ? 'Xtream Codes' : 'M3U'} · ${source.displayLocation}'
+              '${count != null ? ' · $count chaînes' : ''}',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 4),
+            SubscriptionLine(source: source),
+          ],
         ),
         trailing: IconButton(
           tooltip: 'Supprimer',
@@ -112,6 +119,82 @@ class _SourceTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Durée de l'abonnement : date de fin et temps restant, quand la source les donne.
+class SubscriptionLine extends ConsumerWidget {
+  const SubscriptionLine({super.key, required this.source});
+  final IptvSource source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const muted = TextStyle(color: AppColors.textSecondary, fontSize: 13);
+    final info = ref.watch(subscriptionInfoProvider(source));
+    if (info is AsyncLoading) return const Text('Abonnement : vérification…', style: muted);
+    final acc = info.value;
+    if (acc == null) {
+      return const Text('Abonnement : durée non communiquée par cette source', style: muted);
+    }
+    final now = DateTime.now();
+    final end = acc.expiresAt;
+    final inactive = acc.status.isNotEmpty && acc.status.toLowerCase() != 'active';
+    final expired = end != null && end.isBefore(now);
+    final String label;
+    final Color color;
+    if (expired) {
+      label = 'Abonnement expiré le ${formatDay(end)}';
+      color = AppColors.live;
+    } else if (inactive) {
+      label = 'Abonnement inactif (${acc.status})';
+      color = AppColors.live;
+    } else if (end == null) {
+      label = 'Abonnement illimité';
+      color = AppColors.accentSoft;
+    } else {
+      final days = end.difference(now).inDays;
+      label = 'Expire le ${formatDay(end)} · ${remainingLabel(days)}';
+      color = days <= 7 ? AppColors.live : (days <= 30 ? AppColors.accent : AppColors.accentSoft);
+    }
+    final details = [
+      if (acc.isTrial) 'essai',
+      if (acc.createdAt != null && end != null) 'formule ${planLabel(acc.createdAt!, end)}',
+      if (acc.maxConnections != null) '${acc.maxConnections} connexion${acc.maxConnections! > 1 ? 's' : ''}',
+    ];
+    return Text.rich(
+      TextSpan(children: [
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Icon(Icons.event_available_rounded, size: 15, color: color),
+          ),
+        ),
+        TextSpan(text: label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+        if (details.isNotEmpty) TextSpan(text: ' · ${details.join(' · ')}', style: muted),
+      ]),
+    );
+  }
+}
+
+String formatDay(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// « reste 3 mois », « reste 12 jours », « expire aujourd'hui ».
+String remainingLabel(int days) {
+  if (days <= 0) return 'expire aujourd’hui';
+  if (days < 60) return 'reste $days jour${days > 1 ? 's' : ''}';
+  final months = (days / 30.44).round();
+  if (months < 24) return 'reste $months mois';
+  return 'reste ${(days / 365.25).floor()} ans';
+}
+
+/// Durée totale de la formule (1 mois, 6 mois, 1 an…), arrondie au mois.
+String planLabel(DateTime start, DateTime end) {
+  final days = end.difference(start).inDays;
+  if (days < 25) return '$days jour${days > 1 ? 's' : ''}';
+  final months = (days / 30.44).round();
+  if (months % 12 == 0) return months == 12 ? '1 an' : '${months ~/ 12} ans';
+  return '$months mois';
 }
 
 /// Fenêtre d'ajout d'une playlist M3U (par lien ou par fichier).

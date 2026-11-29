@@ -80,6 +80,33 @@ class SourceRepository {
     return _epgUrls[source.id];
   }
 
+  /// Informations d'abonnement (date de fin, connexions…) quand la source les
+  /// fournit : compte Xtream, ou lien M3U d'un serveur Xtream (get.php?username=…).
+  /// Renvoie null si la source ne les communique pas.
+  Future<XtreamAccount?> accountInfo(IptvSource source) async {
+    String server, user, pass;
+    switch (source.kind) {
+      case SourceKind.xtream:
+        server = source.location;
+        user = source.username ?? '';
+        pass = source.password ?? '';
+      case SourceKind.m3uUrl:
+        final uri = Uri.tryParse(source.location.trim());
+        user = uri?.queryParameters['username'] ?? '';
+        pass = uri?.queryParameters['password'] ?? '';
+        if (uri == null || user.isEmpty || pass.isEmpty) return null;
+        server = source.location;
+      case SourceKind.m3uFile:
+        return null;
+    }
+    try {
+      final client = XtreamClient(server: server, username: user, password: pass, httpClient: _client, userAgent: kIptvUserAgent);
+      return await client.accountInfo();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<IptvSource>> loadSources() async => IptvSource.decodeList(await _store.read(_key));
 
   Future<void> saveSources(List<IptvSource> sources) => _store.write(_key, IptvSource.encodeList(sources));
