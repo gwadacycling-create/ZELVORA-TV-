@@ -135,11 +135,14 @@ class MediaKitPlayback implements Playback {
   /// Délai laissé au premier démarrage d'une chaîne.
   static const startLimit = Duration(seconds: 20);
 
+  /// Réglage du moteur envoyé sans attente : l'écran ne reste jamais bloqué,
+  /// même si le moteur est occupé à fermer une chaîne qui ne répond plus
+  /// (l'ancienne méthode attendait le moteur sur le fil de l'écran).
   Future<void> _set(String name, String value) async {
     final p = _player.platform;
     if (p is NativePlayer) {
       try {
-        await p.setProperty(name, value);
+        await p.command(['set', name, value]);
       } catch (_) {}
     }
   }
