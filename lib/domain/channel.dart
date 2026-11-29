@@ -14,7 +14,11 @@ class Channel {
     this.archiveDays = 0,
     this.catchup,
     this.catchupOffsetMin,
+    this.country = '',
   });
+
+  /// Pays de la chaîne (code ISO, ex. FR, GB), vide si inconnu. Voir [Country].
+  final String country;
 
   /// Replay : nombre de jours d'émissions passées que le serveur garde (0 = aucun).
   final int archiveDays;
@@ -47,6 +51,7 @@ class Channel {
       headers: headers,
       sourceId: sourceId,
       vod: true,
+      country: country,
     );
   }
 
@@ -78,8 +83,16 @@ class Channel {
         archiveDays: archiveDays,
         catchup: catchup,
         catchupOffsetMin: catchupOffsetMin,
+        country: country,
       );
 }
 
 const kCatchupStart = '__ZSTART__';
 const kCatchupDuration = '__ZDUR__';
+
+/// Lien de film ou d'épisode (et non de chaîne en direct) dans une playlist M3U.
+bool isVodUrl(String url) {
+  if (!url.contains('/movie/') && !url.contains('/series/')) return false; // cas courant, sans analyse du lien
+  final p = Uri.tryParse(url)?.path ?? url;
+  return p.contains('/movie/') || p.contains('/series/');
+}

@@ -1,4 +1,5 @@
 import '../domain/channel.dart';
+import '../domain/country.dart';
 
 /// Lecture des playlists M3U / M3U8 « étendues » (format IPTV courant).
 ///
@@ -76,13 +77,15 @@ class M3uParser {
                 : _nameFromUrl(line);
         final g = attrs['group-title']?.isNotEmpty ?? false ? attrs['group-title']! : (group ?? '');
         final logo = attrs['tvg-logo'];
+        final tvgId = (attrs['tvg-id']?.isEmpty ?? true) ? null : attrs['tvg-id'];
         channels.add(Channel(
           name: name,
           url: line,
           group: g,
           logo: (logo == null || logo.isEmpty) ? null : logo,
-          tvgId: (attrs['tvg-id']?.isEmpty ?? true) ? null : attrs['tvg-id'],
+          tvgId: tvgId,
           headers: Map.unmodifiable(headers),
+          country: Country.detect(name: name, group: g, tvgId: tvgId, tvgCountry: attrs['tvg-country']),
         ));
         reset();
       }
