@@ -14,16 +14,21 @@ import '../vod/vod_browser.dart' show VodPoster;
 import '../vod/vod_details.dart';
 
 /// Ignore accents et majuscules : « eté » trouve « Été ».
+/// Rapide (sans découper le texte lettre par lettre) : taper une recherche
+/// reste fluide même avec des dizaines de milliers de titres.
 String fold(String s) {
-  const from = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ';
-  const to = 'aaaaaaceeeeiiiinooooouuuuyyoa';
-  final b = StringBuffer();
-  for (final ch in s.toLowerCase().split('')) {
-    final i = from.indexOf(ch);
-    b.write(i < 0 ? ch : to[i]);
+  final lower = s.toLowerCase();
+  List<int>? out;
+  for (var i = 0; i < lower.length; i++) {
+    final r = _accentMap[lower.codeUnitAt(i)];
+    if (r != null) (out ??= lower.codeUnits.toList())[i] = r;
   }
-  return b.toString();
+  return out == null ? lower : String.fromCharCodes(out);
 }
+
+const _accentFrom = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ';
+const _accentTo = 'aaaaaaceeeeiiiinooooouuuuyyoa';
+final _accentMap = {for (var i = 0; i < _accentFrom.length; i++) _accentFrom.codeUnitAt(i): _accentTo.codeUnitAt(i)};
 
 /// Recherche globale : chaînes, films et séries.
 class SearchPage extends ConsumerStatefulWidget {
