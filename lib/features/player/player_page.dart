@@ -405,9 +405,9 @@ class _PlaybackStatusState extends State<PlaybackStatus> {
               const SizedBox(height: 10),
               const Text('Cette chaîne ne peut pas être lue pour le moment.', textAlign: TextAlign.center),
               Text(
-                _error!.startsWith('Le serveur IPTV')
+                _error!.startsWith('Le serveur IPTV ne')
                     ? '${_error!} Relancez la chaîne pour réessayer.'
-                    : 'Le flux est peut-être hors ligne ou indisponible.',
+                    : _error!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.textSecondary),
               ),

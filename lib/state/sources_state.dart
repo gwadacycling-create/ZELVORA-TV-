@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/source_repository.dart';
+import '../core/app_log.dart';
 import '../data/xtream_client.dart';
 import '../core/background.dart';
 import '../domain/channel.dart';
@@ -77,7 +78,9 @@ final silentRefreshProvider = Provider<Future<void> Function()>((ref) => () asyn
         try {
           cache[s.id] = await repo.fetchChannels(s);
           changed = true;
-        } catch (_) {}
+        } catch (e) {
+          AppLog.instance.warn('Actualisation de « ${s.name} » impossible : $e');
+        }
       }));
       if (changed) ref.invalidate(channelsProvider);
     });
@@ -139,6 +142,10 @@ final channelsProvider = FutureProvider<ChannelsData>((ref) async {
       cache[s.id] = await repo.fetchChannels(s);
     } on SourceException catch (e) {
       errors[s.name] = e.message;
+      AppLog.instance.warn('Source « ${s.name} » : ${e.message}');
+    } catch (e, st) {
+      errors[s.name] = 'Erreur inattendue pendant la lecture de la source.';
+      AppLog.instance.error('Source « ${s.name} »', e, st);
     }
   }));
   final vod = <Channel>[];

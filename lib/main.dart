@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'app.dart';
+import 'core/app_log.dart';
 import 'core/freeze_monitor.dart';
 import 'data/source_repository.dart';
 import 'features/player/playback.dart';
@@ -11,6 +12,7 @@ import 'state/profile_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppLog.instance.install();
   MediaKit.ensureInitialized();
   FreezeMonitor.instance.start();
   var compat = false;

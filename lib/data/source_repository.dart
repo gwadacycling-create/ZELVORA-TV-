@@ -56,7 +56,8 @@ class SourceRepository {
         _client = client ?? http.Client(),
         _readFile = readFile ?? ((p) => File(p).readAsBytes().then(_decode));
 
-  static const _key = 'zelvora.sources.v1';
+  static const storageKey = 'zelvora.sources.v1';
+  static const _key = storageKey;
   final SecureStore _store;
   final http.Client _client;
   http.Client get httpClient => _client;

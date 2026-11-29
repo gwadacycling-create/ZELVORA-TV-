@@ -31,17 +31,33 @@ class M3uParser {
     Map<String, String> attrs = {};
     String? title;
     String? group;
-    final headers = <String, String>{};
+    var headers = <String, String>{};
+    // Les mêmes catégories reviennent des milliers de fois : une seule copie
+    // en mémoire pour chacune (playlists de 50 000 chaînes et plus).
+    final shared = <String, String>{};
+    String share(String v) => shared.putIfAbsent(v, () => v);
 
     void reset() {
-      attrs = {};
+      if (attrs.isNotEmpty) attrs = {};
       title = null;
       group = null;
-      headers.clear();
+      if (headers.isNotEmpty) headers = {};
     }
 
-    for (final raw in text.split(RegExp(r'\r?\n|\r'))) {
-      final line = raw.trim();
+    // Lecture ligne par ligne sans découper tout le texte d'un coup
+    // (plus rapide et beaucoup moins de mémoire sur les grosses playlists).
+    final len = text.length;
+    var pos = 0;
+    while (pos < len) {
+      var end = pos;
+      while (end < len) {
+        final c = text.codeUnitAt(end);
+        if (c == 10 || c == 13) break;
+        end++;
+      }
+      final line = text.substring(pos, end).trim();
+      pos = end + 1;
+      if (end < len && text.codeUnitAt(end) == 13 && pos < len && text.codeUnitAt(pos) == 10) pos++;
       if (line.isEmpty) continue;
 
       if (line.startsWith('#EXTINF')) {
@@ -75,7 +91,7 @@ class M3uParser {
             : (attrs['tvg-name']?.isNotEmpty ?? false)
                 ? attrs['tvg-name']!
                 : _nameFromUrl(line);
-        final g = attrs['group-title']?.isNotEmpty ?? false ? attrs['group-title']! : (group ?? '');
+        final g = share(attrs['group-title']?.isNotEmpty ?? false ? attrs['group-title']! : (group ?? ''));
         final logo = attrs['tvg-logo'];
         final tvgId = (attrs['tvg-id']?.isEmpty ?? true) ? null : attrs['tvg-id'];
         channels.add(Channel(
@@ -84,7 +100,7 @@ class M3uParser {
           group: g,
           logo: (logo == null || logo.isEmpty) ? null : logo,
           tvgId: tvgId,
-          headers: Map.unmodifiable(headers),
+          headers: headers.isEmpty ? const {} : Map.unmodifiable(headers),
           country: Country.detect(name: name, group: g, tvgId: tvgId, tvgCountry: attrs['tvg-country']),
         ));
         reset();

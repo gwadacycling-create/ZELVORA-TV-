@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../core/app_log.dart';
 import '../../core/freeze_monitor.dart';
 import '../../data/source_repository.dart' show kIptvUserAgent;
 import '../../domain/channel.dart';
@@ -93,7 +94,14 @@ class MediaKitPlayback implements Playback {
       ),
     );
     _ready = _configure();
-    _player.stream.log.listen((l) => _lastLog = maskUrls('[${l.level}] ${l.prefix}: ${l.text}'.trim()));
+    _player.stream.log.listen((l) {
+      _lastLog = maskUrls('[${l.level}] ${l.prefix}: ${l.text}'.trim());
+      final code = httpErrorCode(l.text);
+      if (code != null && _current != null) {
+        if (code != _httpCode) _journal('le serveur a répondu « erreur $code »');
+        _httpCode = code;
+      }
+    });
     _player.stream.position.listen(_onPosition);
     _player.stream.buffering.listen(_buf.add);
     _player.stream.completed.listen((done) {
@@ -101,6 +109,7 @@ class MediaKitPlayback implements Playback {
     });
     _player.stream.error.listen((e) {
       _journal('erreur moteur : ${maskUrls(e)}');
+      _httpCode = httpErrorCode(e) ?? _httpCode;
       if (!_policy.started) _recover('erreur à l\'ouverture');
     });
     _watchdog = Timer.periodic(const Duration(seconds: 2), (_) => _check());
@@ -120,6 +129,12 @@ class MediaKitPlayback implements Playback {
   String _lastLog = '';
 
   Channel? _current;
+
+  /// Dernier code d'erreur HTTP renvoyé par le serveur pour cette chaîne.
+  int? _httpCode;
+
+  /// Lien de secours (.ts ↔ .m3u8) déjà essayé pour cette chaîne.
+  bool _triedAlternate = false;
   String? _lavf;
   DateTime _openedAt = DateTime.now();
   int _session = 0;
@@ -168,7 +183,7 @@ class MediaKitPlayback implements Playback {
     String two(int v) => v.toString().padLeft(2, '0');
     _log.add('${two(t.hour)}:${two(t.minute)}:${two(t.second)} $msg');
     if (_log.length > 30) _log.removeAt(0);
-    debugPrint('[ZELVORA lecteur] $msg');
+    AppLog.instance.info('Lecteur : $msg');
   }
 
   void _onPosition(Duration p) {
@@ -196,14 +211,32 @@ class MediaKitPlayback implements Playback {
   Future<void> _recover(String reason) async {
     final channel = _current;
     if (channel == null || _reconnecting || _failed || _userPaused) return;
-    final delay = _policy.nextDelay();
+    final code = _httpCode;
+    // Accès refusé ou chaîne supprimée : inutile d'insister.
+    final delay = isFinalHttpError(code) && !_policy.started ? null : _policy.nextDelay();
     if (delay == null) {
+      // Avant d'abandonner : même chaîne dans l'autre format (.ts ↔ .m3u8).
+      final alt = channel.vod || _triedAlternate || isFinalHttpError(code) ? null : alternateLiveUrl(channel.url);
+      if (alt != null && !_policy.started) {
+        _triedAlternate = true;
+        _policy.reset();
+        _httpCode = null;
+        _current = channel.withUrl(alt);
+        _reconnecting = true;
+        final session = _session;
+        _journal('$reason → essai du format de secours (${isHls(alt) ? 'HLS' : 'flux continu'})');
+        _buf.add(true);
+        await _open(_current!);
+        if (session != _session) return;
+        _lastProgress = DateTime.now();
+        _reconnecting = false;
+        return;
+      }
       _failed = true;
-      _journal('abandon après ${_policy.total} reconnexion(s) : $reason');
+      _journal('abandon après ${_policy.total} reconnexion(s) : $reason${code != null ? ' (erreur $code)' : ''}');
+      AppLog.instance.warn('Lecture impossible de « ${channel.name} » : $reason${code != null ? ' (erreur $code)' : ''}');
       _buf.add(false);
-      _err.add(_policy.started
-          ? 'Le serveur IPTV ne répond plus. La chaîne a été coupée plusieurs fois de suite.'
-          : 'Le serveur IPTV ne répond pas pour cette chaîne.');
+      _err.add(playbackFailureMessage(httpCode: code, started: _policy.started));
       return;
     }
     _reconnecting = true;
@@ -245,6 +278,8 @@ class MediaKitPlayback implements Playback {
     _userPaused = false;
     _reconnecting = false;
     _failed = false;
+    _httpCode = null;
+    _triedAlternate = false;
     _lastProgress = DateTime.now();
     FreezeMonitor.instance.context = 'ouverture de « ${channel.name} »';
     _journal('ouverture de « ${channel.name} » (${isHls(channel.url) ? 'HLS' : 'flux continu'}, ${maskUrls(channel.url)})');
