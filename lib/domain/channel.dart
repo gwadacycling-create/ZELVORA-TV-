@@ -71,14 +71,19 @@ class Channel {
   /// Identifiant stable, utilisé plus tard pour les favoris et l'historique.
   String get key => '$sourceId|$url';
 
-  Channel withSource(String id) => Channel(
+  Channel withSource(String id) => _copy(sourceId: id);
+
+  /// Même chaîne avec un autre lien (format de secours).
+  Channel withUrl(String newUrl) => _copy(url: newUrl);
+
+  Channel _copy({String? sourceId, String? url}) => Channel(
         name: name,
-        url: url,
+        url: url ?? this.url,
         group: group,
         logo: logo,
         tvgId: tvgId,
         headers: headers,
-        sourceId: id,
+        sourceId: sourceId ?? this.sourceId,
         vod: vod,
         archiveDays: archiveDays,
         catchup: catchup,

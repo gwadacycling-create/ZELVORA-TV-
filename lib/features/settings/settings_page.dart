@@ -11,6 +11,7 @@ import '../player/playback.dart';
 import '../../state/parental_state.dart';
 import '../profiles/profiles_page.dart';
 import '../update/update_service.dart';
+import 'backup_section.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -54,6 +55,7 @@ class SettingsPage extends ConsumerWidget {
         const _Section(title: 'Lecture vidéo', children: [_CompatSwitch()]),
         const _Section(title: 'Profils', children: [ProfilesSection()]),
         const _Section(title: 'Contrôle parental', children: [ParentalSwitch()]),
+        const _Section(title: 'Sauvegarde et assistance', children: [BackupSection()]),
         const _Section(
           title: 'Mise à jour',
           children: [

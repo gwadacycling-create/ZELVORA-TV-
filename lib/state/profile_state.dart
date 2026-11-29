@@ -75,6 +75,9 @@ class ProfilesNotifier extends Notifier<ProfilesState> {
 
   Future<void> select(String id) => _set(ProfilesState(state.list, id));
 
+  /// Remplace tous les profils (restauration d'une sauvegarde).
+  Future<void> replaceAll(ProfilesState s) => _set(s);
+
   Future<void> _set(ProfilesState s) async {
     state = s;
     await ref.read(secureStoreProvider).write(kProfilesKey, s.encode());

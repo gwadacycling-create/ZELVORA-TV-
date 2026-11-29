@@ -38,6 +38,9 @@ class ParentalNotifier extends Notifier<ParentalSettings> {
   @override
   ParentalSettings build() => ref.read(initialParentalProvider);
 
+  /// Remplace le réglage (restauration d'une sauvegarde).
+  Future<void> replace(ParentalSettings s) => _set(s);
+
   Future<void> enable(String pin) => _set(ParentalSettings(enabled: true, pin: pin));
 
   /// Définit le code PIN sans changer le réglage (utilisé par les profils Enfant).
