@@ -16,10 +16,26 @@ class XtreamException implements Exception {
 
 /// Informations du compte renvoyées par le serveur.
 class XtreamAccount {
-  const XtreamAccount({required this.status, this.expiresAt, this.maxConnections, this.formats = const [], this.utcOffsetMin});
+  const XtreamAccount({
+    required this.status,
+    this.expiresAt,
+    this.createdAt,
+    this.maxConnections,
+    this.activeConnections,
+    this.isTrial = false,
+    this.formats = const [],
+    this.utcOffsetMin,
+  });
   final String status;
+
+  /// Date de fin de l'abonnement (null = illimité ou non communiqué).
   final DateTime? expiresAt;
+
+  /// Date de début de l'abonnement, si le serveur la donne.
+  final DateTime? createdAt;
   final int? maxConnections;
+  final int? activeConnections;
+  final bool isTrial;
   final List<String> formats;
 
   /// Fuseau horaire du serveur (minutes par rapport à UTC), utilisé pour le replay.
@@ -91,7 +107,9 @@ class XtreamClient {
     }
   }
 
-  Future<XtreamAccount> authenticate() async {
+  /// Lit les informations du compte sans refuser un abonnement expiré
+  /// (utile pour afficher sa durée).
+  Future<XtreamAccount> accountInfo() async {
     final j = await _get(const {});
     if (j is! Map || j['user_info'] is! Map) {
       throw XtreamException('Réponse inattendue : ce serveur ne semble pas compatible Xtream Codes.');
@@ -100,22 +118,34 @@ class XtreamClient {
     if ('${u['auth']}' != '1') {
       throw XtreamException('Identifiant ou mot de passe incorrect.');
     }
-    final status = '${u['status'] ?? ''}';
-    final exp = int.tryParse('${u['exp_date'] ?? ''}');
-    final expiresAt = exp == null ? null : DateTime.fromMillisecondsSinceEpoch(exp * 1000);
+    return XtreamAccount(
+      status: '${u['status'] ?? ''}',
+      expiresAt: _date(u['exp_date']),
+      createdAt: _date(u['created_at']),
+      maxConnections: int.tryParse('${u['max_connections'] ?? ''}'),
+      activeConnections: int.tryParse('${u['active_cons'] ?? ''}'),
+      isTrial: '${u['is_trial'] ?? ''}' == '1',
+      formats: [for (final f in (u['allowed_output_formats'] as List? ?? const [])) '$f'],
+      utcOffsetMin: serverUtcOffset(j['server_info']),
+    );
+  }
+
+  static DateTime? _date(dynamic v) {
+    final n = int.tryParse('${v ?? ''}');
+    return n == null || n <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(n * 1000);
+  }
+
+  Future<XtreamAccount> authenticate() async {
+    final acc = await accountInfo();
+    final status = acc.status;
+    final expiresAt = acc.expiresAt;
     if (status.isNotEmpty && status.toLowerCase() != 'active') {
       throw XtreamException('Abonnement inactif ($status). Contactez votre fournisseur.');
     }
     if (expiresAt != null && expiresAt.isBefore(DateTime.now())) {
       throw XtreamException('Abonnement expiré depuis le ${expiresAt.day}/${expiresAt.month}/${expiresAt.year}.');
     }
-    return XtreamAccount(
-      status: status,
-      expiresAt: expiresAt,
-      maxConnections: int.tryParse('${u['max_connections'] ?? ''}'),
-      formats: [for (final f in (u['allowed_output_formats'] as List? ?? const [])) '$f'],
-      utcOffsetMin: serverUtcOffset(j['server_info']),
-    );
+    return acc;
   }
 
   /// Chaînes en direct avec leurs catégories.

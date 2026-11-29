@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/source_repository.dart';
 import '../core/app_log.dart';
+import '../data/xtream_client.dart';
 import '../core/background.dart';
 import '../domain/channel.dart';
 import '../domain/country.dart';
@@ -14,6 +15,11 @@ final sourceRepositoryProvider = Provider<SourceRepository>((ref) => SourceRepos
 
 /// Liste des sources de l'utilisateur.
 final sourcesProvider = AsyncNotifierProvider<SourcesNotifier, List<IptvSource>>(SourcesNotifier.new);
+
+/// Durée d'abonnement d'une source (null si la source ne la communique pas).
+final subscriptionInfoProvider = FutureProvider.family<XtreamAccount?, IptvSource>(
+  (ref, source) => ref.read(sourceRepositoryProvider).accountInfo(source),
+);
 
 class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
   @override
