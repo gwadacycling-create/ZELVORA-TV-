@@ -5,6 +5,7 @@ import '../data/backup.dart';
 import '../data/source_repository.dart';
 import '../domain/iptv_source.dart';
 import 'library_state.dart';
+import 'order_state.dart';
 import 'parental_state.dart';
 import 'profile_state.dart';
 import 'sources_state.dart';
@@ -25,7 +26,7 @@ class BackupService {
   final Ref ref;
 
   static List<String> _profileKeys(Profile p) =>
-      [for (final k in [kFavoritesKey, kHistoryKey, kProgressKey]) profileKey(k, p)];
+      [for (final k in [kFavoritesKey, kHistoryKey, kProgressKey, kOrderKey]) profileKey(k, p)];
 
   /// Fichier de sauvegarde chiffré avec [password].
   Future<String> export(String password, {String appVersion = ''}) async {
@@ -80,6 +81,7 @@ class BackupService {
     ref.invalidate(favoritesProvider);
     ref.invalidate(historyProvider);
     ref.invalidate(progressProvider);
+    ref.invalidate(channelOrderProvider);
     if (added.isNotEmpty) ref.invalidate(sourcesProvider);
     AppLog.instance.info('Sauvegarde restaurée : ${added.length} source(s) ajoutée(s), ${restored.list.length} profil(s)');
     return RestoreSummary(addedSources: added.length, profiles: restored.list.length);

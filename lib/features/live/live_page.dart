@@ -10,6 +10,7 @@ import '../../core/widgets/country_flag.dart';
 import '../../domain/channel.dart';
 import '../../domain/country.dart';
 import '../../state/library_state.dart';
+import '../../state/order_state.dart';
 import '../../state/sources_state.dart';
 import '../player/playback.dart';
 import '../player/player_page.dart';
@@ -109,6 +110,7 @@ class _LiveLayout extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final organize = ref.watch(organizeModeProvider);
     return LayoutBuilder(builder: (context, box) {
       final showPreview = box.maxWidth > 1050;
       final showCats = box.maxWidth > 640;
@@ -116,7 +118,7 @@ class _LiveLayout extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showCats) ...[
-            SizedBox(width: box.maxWidth > 1250 ? 270 : 220, child: _Categories(data: data)),
+            SizedBox(width: (box.maxWidth > 1250 ? 270 : 220) + (organize ? 60 : 0), child: _Categories(data: data)),
             const SizedBox(width: 22),
           ],
           SizedBox(
@@ -141,24 +143,20 @@ class _Categories extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(liveFilterProvider).category;
-    // Chaînes regroupées par pays (France et Royaume-Uni en tête),
-    // puis les catégories d'origine de la playlist.
-    final countries = data.countries;
-    final groups = data.categories;
+    // Chaînes regroupées par pays (France et Royaume-Uni en tête par défaut),
+    // puis les catégories d'origine de la playlist, dans l'ordre choisi par l'utilisateur.
+    final cats = ref.watch(liveCategoriesProvider);
+    if (ref.watch(organizeModeProvider)) return _OrganizeCategories(data: data, cats: cats);
+    final countries = cats.countries;
+    final groups = cats.groups;
     return Material(
       type: MaterialType.transparency,
       child: ListView.separated(
         padding: const EdgeInsets.only(top: 6, bottom: 6, left: 2, right: 2),
-        itemCount: countries.length + 2 + groups.length,
+        itemCount: countries.length + 1 + (groups.isEmpty ? 0 : 1 + groups.length),
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
-          if (i == countries.length + 1) {
-            return const Padding(
-              padding: EdgeInsets.only(top: 14, left: 4),
-              child: Text('Catégories de la playlist',
-                  style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700, fontSize: 14)),
-            );
-          }
+          if (i == countries.length + 1) return const _SectionTitle('Catégories de la playlist');
           if (i > countries.length + 1) {
             final g = groups[i - countries.length - 2];
             return _CategoryCard(
@@ -180,6 +178,239 @@ class _Categories extends ConsumerWidget {
             onTap: () => ref.read(liveFilterProvider.notifier).setCategory(cat),
           );
         },
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 14, left: 4),
+        child: Text(text, style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700, fontSize: 14)),
+      );
+}
+
+/// Rangement des pays et des catégories : glisser-déposer (poignée),
+/// flèches haut / bas (télécommande) et œil pour masquer.
+class _OrganizeCategories extends ConsumerStatefulWidget {
+  const _OrganizeCategories({required this.data, required this.cats});
+  final ChannelsData data;
+  final LiveCategories cats;
+
+  @override
+  ConsumerState<_OrganizeCategories> createState() => _OrganizeCategoriesState();
+}
+
+class _OrganizeCategoriesState extends ConsumerState<_OrganizeCategories> with _MoveFocus {
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final countries = widget.cats.countries;
+    final groups = widget.cats.groups;
+    final hidden = ref.watch(channelOrderProvider.select((o) => o.hiddenCategories));
+    final order = ref.read(channelOrderProvider.notifier);
+    final selected = ref.watch(liveFilterProvider).category;
+
+    void moveCountry(int from, int to) {
+      if (to < 0 || to >= countries.length) return;
+      order.setCountries(moveItem(countries, from, to));
+      afterMove(countryFilter(countries[from]), to < from);
+    }
+
+    void moveGroup(int from, int to) {
+      if (to < 0 || to >= groups.length) return;
+      order.setGroups(moveItem(groups, from, to));
+      afterMove(groups[from], to < from);
+    }
+
+    Widget row(String id, int i, int len, Widget leading, String label, void Function(int, int) move) => _OrganizeRow(
+          key: ValueKey(id),
+          index: i,
+          leading: leading,
+          label: label,
+          hidden: hidden.contains(id),
+          selected: selected == id,
+          upNode: node('$id/up'),
+          downNode: node('$id/down'),
+          onTap: () => ref.read(liveFilterProvider.notifier).setCategory(id),
+          onUp: i == 0 ? null : () => move(i, i - 1),
+          onDown: i == len - 1 ? null : () => move(i, i + 1),
+          onToggle: () => order.toggleCategory(id),
+        );
+
+    Widget sliverList(int len, Widget Function(int) build, void Function(int, int) move) => SliverReorderableList(
+          itemCount: len,
+          itemBuilder: (context, i) => build(i),
+          onReorderItem: move,
+          proxyDecorator: (child, _, _) => Material(type: MaterialType.transparency, child: child),
+        );
+
+    return Material(
+      type: MaterialType.transparency,
+      child: CustomScrollView(slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.only(top: 6, left: 2, right: 2),
+          sliver: SliverToBoxAdapter(
+            child: _CategoryCard(
+              label: 'Toutes les chaînes',
+              icon: Icons.grid_view_rounded,
+              count: data.channels.length,
+              selected: selected == null,
+              onTap: () => ref.read(liveFilterProvider.notifier).setCategory(null),
+            ),
+          ),
+        ),
+        sliverList(
+          countries.length,
+          (i) => row(countryFilter(countries[i]), i, countries.length, CountryFlagIcon(code: countries[i]),
+              Country.label(countries[i]), moveCountry),
+          moveCountry,
+        ),
+        if (groups.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: _SectionTitle('Catégories de la playlist')),
+          sliverList(
+            groups.length,
+            (i) => row(groups[i], i, groups.length, Icon(categoryIcon(groups[i]), color: Colors.white, size: 24), groups[i],
+                moveGroup),
+            moveGroup,
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 6)),
+      ]),
+    );
+  }
+}
+
+/// Après un déplacement à la télécommande, garde le focus sur la même flèche
+/// de l'élément déplacé.
+mixin _MoveFocus<T extends StatefulWidget> on State<T> {
+  final _nodes = <String, FocusNode>{};
+
+  FocusNode node(String id) => _nodes.putIfAbsent(id, FocusNode.new);
+
+  void afterMove(String id, bool up) {
+    final n = _nodes[up ? '$id/up' : '$id/down'];
+    if (n == null || !n.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) n.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+}
+
+/// Ligne en mode « Organiser » : poignée, contenu, flèches haut / bas, œil.
+class _OrganizeRow extends StatelessWidget {
+  const _OrganizeRow({
+    super.key,
+    required this.index,
+    required this.leading,
+    required this.label,
+    required this.hidden,
+    required this.upNode,
+    required this.downNode,
+    required this.onToggle,
+    this.subtitle,
+    this.selected = false,
+    this.onTap,
+    this.onUp,
+    this.onDown,
+    this.height = 60,
+  });
+  final int index;
+  final Widget leading;
+  final String label;
+  final String? subtitle;
+  final bool hidden;
+  final bool selected;
+  final FocusNode upNode;
+  final FocusNode downNode;
+  final VoidCallback? onTap;
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+  final VoidCallback onToggle;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget btn(IconData icon, String tip, VoidCallback? onPressed, {FocusNode? focusNode, Key? key}) => IconButton(
+          key: key,
+          focusNode: focusNode,
+          tooltip: tip,
+          onPressed: onPressed,
+          style: IconButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(34, 27),
+            fixedSize: const Size(34, 27),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: Icon(icon, size: 22),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.only(left: 2, right: 4),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF1E1812) : const Color(0xE616161B),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selected ? AppColors.accent : AppColors.border, width: selected ? 2 : 1),
+        ),
+        child: Row(children: [
+          ReorderableDragStartListener(
+            index: index,
+            child: const MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                child: Icon(Icons.drag_indicator_rounded, color: AppColors.textSecondary),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Opacity(
+              opacity: hidden ? 0.4 : 1,
+              child: InkWell(
+                onTap: onTap,
+                canRequestFocus: false,
+                borderRadius: BorderRadius.circular(8),
+                child: Row(children: [
+                  leading,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      if (subtitle != null && subtitle!.isNotEmpty)
+                        Text(subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            btn(Icons.keyboard_arrow_up_rounded, 'Monter', onUp, focusNode: upNode, key: const Key('order-up')),
+            btn(Icons.keyboard_arrow_down_rounded, 'Descendre', onDown, focusNode: downNode, key: const Key('order-down')),
+          ]),
+          btn(hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded, hidden ? 'Afficher' : 'Masquer', onToggle,
+              key: const Key('order-hide')),
+        ]),
       ),
     );
   }
@@ -244,6 +475,7 @@ class _ChannelList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(visibleChannelsProvider);
     final current = ref.watch(currentChannelProvider);
+    final organize = ref.watch(organizeModeProvider);
     final wide = MediaQuery.sizeOf(context).width > 1330;
     return Material(
       type: MaterialType.transparency,
@@ -251,8 +483,31 @@ class _ChannelList extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            Text('Chaînes (${list.length})', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            Expanded(
+              child: Text('Chaînes (${list.length})',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            ),
+            if (organize)
+              IconButton(
+                key: const Key('order-reset'),
+                tooltip: 'Revenir à l’ordre d’origine',
+                onPressed: () => _confirmReset(context, ref),
+                icon: const Icon(Icons.restart_alt_rounded),
+              ),
+            TextButton.icon(
+              key: const Key('organize-toggle'),
+              onPressed: ref.read(organizeModeProvider.notifier).toggle,
+              icon: Icon(organize ? Icons.check_rounded : Icons.swap_vert_rounded, size: 20),
+              label: Text(organize ? 'Terminer' : 'Organiser', style: const TextStyle(fontWeight: FontWeight.w700)),
+              style: TextButton.styleFrom(foregroundColor: organize ? AppColors.accent : Colors.white),
+            ),
           ]),
+          if (organize)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('Glissez la poignée ou utilisez les flèches pour ranger. L’œil masque ou affiche.',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+            ),
           const SizedBox(height: 10),
           TextField(
             decoration: InputDecoration(
@@ -271,7 +526,9 @@ class _ChannelList extends ConsumerWidget {
           Expanded(
             child: list.isEmpty
                 ? const Center(child: Text('Aucune chaîne trouvée', style: TextStyle(color: AppColors.textSecondary)))
-                : ListView.builder(
+                : organize
+                    ? _OrganizeChannels(list: list)
+                    : ListView.builder(
                     itemCount: list.length,
                     itemExtent: 82,
                     padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
@@ -300,6 +557,87 @@ class _ChannelList extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Revenir à l’ordre d’origine ?'),
+      content: const Text('Les chaînes et les catégories reprennent l’ordre de la playlist, et tout ce qui était masqué réapparaît.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+        FilledButton(
+            key: const Key('order-reset-confirm'), onPressed: () => Navigator.pop(context, true), child: const Text('Réinitialiser')),
+      ],
+    ),
+  );
+  if (ok == true) await ref.read(channelOrderProvider.notifier).reset();
+}
+
+/// Rangement des chaînes de la catégorie choisie.
+class _OrganizeChannels extends ConsumerStatefulWidget {
+  const _OrganizeChannels({required this.list});
+  final List<Channel> list; // chaînes affichées (éventuellement filtrées par la recherche)
+
+  @override
+  ConsumerState<_OrganizeChannels> createState() => _OrganizeChannelsState();
+}
+
+class _OrganizeChannelsState extends ConsumerState<_OrganizeChannels> with _MoveFocus {
+  /// Déplace une chaîne de la liste affichée ; l'ordre complet de la catégorie
+  /// est enregistré (la recherche peut n'en montrer qu'une partie).
+  void _move(int from, int to) {
+    final shown = widget.list;
+    if (to < 0 || to >= shown.length || from == to) return;
+    final item = shown[from];
+    final target = shown[to];
+    final full = [for (final c in ref.read(orderedChannelsProvider)) c.key];
+    final keys = [...full]..remove(item.key);
+    final t = keys.indexOf(target.key);
+    if (t < 0) return;
+    keys.insert(to > from ? t + 1 : t, item.key);
+    final cat = ref.read(liveFilterProvider).category ?? kAllChannelsId;
+    ref.read(channelOrderProvider.notifier).setChannels(cat, keys);
+    afterMove(item.key, to < from);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.list;
+    final hidden = ref.watch(channelOrderProvider.select((o) => o.hiddenChannels));
+    return ReorderableListView.builder(
+      itemCount: list.length,
+      itemExtent: 82,
+      buildDefaultDragHandles: false,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      proxyDecorator: (child, _, _) => Material(type: MaterialType.transparency, child: child),
+      onReorderItem: _move,
+      itemBuilder: (context, i) {
+        final c = list[i];
+        return _OrganizeRow(
+          key: ValueKey(c.key),
+          index: i,
+          height: 72,
+          leading: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 34,
+              child: Text((i + 1).toString().padLeft(3, '0'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+            ChannelLogo(url: c.logo, size: 44, fallbackIcon: categoryIcon(c.group)),
+          ]),
+          label: c.name,
+          subtitle: c.group,
+          hidden: hidden.contains(c.key),
+          upNode: node('${c.key}/up'),
+          downNode: node('${c.key}/down'),
+          onUp: i == 0 ? null : () => _move(i, i - 1),
+          onDown: i == list.length - 1 ? null : () => _move(i, i + 1),
+          onToggle: () => ref.read(channelOrderProvider.notifier).toggleChannel(c.key),
+        );
+      },
     );
   }
 }
