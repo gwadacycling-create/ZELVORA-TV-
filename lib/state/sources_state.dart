@@ -6,6 +6,7 @@ import '../data/xtream_client.dart';
 import '../core/background.dart';
 import '../domain/channel.dart';
 import '../domain/country.dart';
+import 'order_state.dart';
 import 'parental_state.dart';
 import 'profile_state.dart';
 import '../domain/iptv_source.dart';
@@ -177,18 +178,61 @@ class LiveFilterNotifier extends Notifier<LiveFilter> {
   void setQuery(String q) => state = LiveFilter(category: state.category, query: q);
 }
 
-/// Chaînes visibles selon la catégorie et la recherche.
-final visibleChannelsProvider = Provider<List<Channel>>((ref) {
+/// Catégories de la TV en direct, rangées selon le choix de l'utilisateur.
+class LiveCategories {
+  const LiveCategories(this.countries, this.groups);
+  final List<String> countries; // codes pays
+  final List<String> groups; // catégories de la playlist
+}
+
+final liveCategoriesProvider = Provider<LiveCategories>((ref) {
+  final data = ref.watch(channelsProvider).value;
+  if (data == null) return const LiveCategories([], []);
+  final order = ref.watch(channelOrderProvider);
+  final organize = ref.watch(organizeModeProvider);
+  final hidden = order.hiddenCategories;
+  var countries = applyOrder(data.countries, order.countries, (c) => c);
+  var groups = applyOrder(data.categories, order.groups, (g) => g);
+  if (!organize && hidden.isNotEmpty) {
+    countries = [for (final c in countries) if (!hidden.contains(countryFilter(c))) c];
+    groups = [for (final g in groups) if (!hidden.contains(g)) g];
+  }
+  return LiveCategories(countries, groups);
+});
+
+/// Chaînes de la catégorie choisie, rangées selon le choix de l'utilisateur
+/// (sans la recherche). En mode « Organiser », les chaînes masquées restent visibles.
+final orderedChannelsProvider = Provider<List<Channel>>((ref) {
   final data = ref.watch(channelsProvider).value;
   if (data == null) return const [];
-  final f = ref.watch(liveFilterProvider);
-  final q = f.query.trim().toLowerCase();
-  final cat = f.category;
-  final base = cat == null
+  final cat = ref.watch(liveFilterProvider.select((f) => f.category));
+  final order = ref.watch(channelOrderProvider);
+  final organize = ref.watch(organizeModeProvider);
+  var base = cat == null
       ? data.channels
       : cat.startsWith('pays:')
           ? data.byCountry[cat.substring(5)] ?? const <Channel>[]
           : data.byCategory[cat] ?? const <Channel>[];
+  base = applyOrder(base, order.channels[cat ?? kAllChannelsId] ?? const [], (c) => c.key);
+  if (organize) return base;
+  final hk = order.hiddenChannels;
+  final hc = order.hiddenCategories;
+  if (hk.isEmpty && hc.isEmpty) return base;
+  // Dans « Toutes les chaînes », les catégories masquées sont aussi retirées.
+  final checkCats = cat == null && hc.isNotEmpty;
+  return [
+    for (final c in base)
+      if (!hk.contains(c.key) &&
+          !(checkCats &&
+              (hc.contains(countryFilter(c.country)) || hc.contains(c.group.isEmpty ? 'Sans catégorie' : c.group))))
+        c
+  ];
+});
+
+/// Chaînes visibles selon la catégorie, le rangement et la recherche.
+final visibleChannelsProvider = Provider<List<Channel>>((ref) {
+  final base = ref.watch(orderedChannelsProvider);
+  final q = ref.watch(liveFilterProvider.select((f) => f.query)).trim().toLowerCase();
   if (q.isEmpty) return base;
   return base.where((c) => c.name.toLowerCase().contains(q)).toList(growable: false);
 });
