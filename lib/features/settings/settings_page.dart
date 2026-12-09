@@ -64,6 +64,21 @@ class SettingsPage extends ConsumerWidget {
             UpdateCheck(),
           ],
         ),
+        const _Section(
+          title: 'À propos',
+          children: [
+            Text(
+              'ZELVORA TV est un lecteur : il ne fournit aucune chaîne, aucun film ni aucune série. '
+              'Vous ajoutez vos propres sources (playlist M3U ou compte Xtream Codes), auxquelles vous devez avoir légalement accès. '
+              'Vos identifiants restent chiffrés sur cet appareil et ne sont envoyés à personne d’autre que votre fournisseur.',
+              key: Key('legal-notice'),
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            SizedBox(height: 8),
+            Text('Politique de confidentialité : github.com/gwadacycling-create/ZELVORA-TV-/blob/main/PRIVACY.md',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+          ],
+        ),
       ],
     );
   }
@@ -579,8 +594,10 @@ class _UpdateCheckState extends ConsumerState<UpdateCheck> {
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(updatesSupportedProvider)) {
-      return const Text(
-        'Sur Android, installez la dernière version (fichier APK) depuis la page des versions de ZELVORA TV.',
+      return Text(
+        kIsStoreBuild
+            ? 'Les mises à jour sont installées par la boutique d’applications.'
+            : 'Sur Android, installez la dernière version (fichier APK) depuis la page des versions de ZELVORA TV.',
         style: TextStyle(color: AppColors.textSecondary),
       );
     }
