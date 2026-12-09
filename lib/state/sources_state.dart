@@ -123,6 +123,9 @@ class ChannelsData {
     return m;
   }();
 
+  /// Chaînes par identifiant stable (catégories personnalisées).
+  late final Map<String, Channel> byKey = {for (final c in channels) c.key: c};
+
   /// Pays dans l'ordre d'affichage : France, Royaume-Uni, A à Z, puis « Autres ».
   late final List<String> countries = byCountry.keys.toList()..sort((a, b) => Country.rank(a).compareTo(Country.rank(b)));
 }
@@ -180,10 +183,21 @@ class LiveFilterNotifier extends Notifier<LiveFilter> {
 
 /// Catégories de la TV en direct, rangées selon le choix de l'utilisateur.
 class LiveCategories {
-  const LiveCategories(this.countries, this.groups);
+  const LiveCategories(this.countries, this.groups, [this.custom = const []]);
   final List<String> countries; // codes pays
   final List<String> groups; // catégories de la playlist
+  final List<CustomGroup> custom; // catégories personnalisées
 }
+
+/// Nom affiché d'une catégorie (filtre), en tenant compte des renommages.
+String categoryLabel(ChannelOrder order, String filter) {
+  if (filter.startsWith(kCustomPrefix)) return order.customById(filter.substring(kCustomPrefix.length))?.name ?? filter;
+  return order.renames[filter] ?? (filter.startsWith('pays:') ? Country.label(filter.substring(5)) : filter);
+}
+
+/// Chaînes d'une catégorie personnalisée encore présentes dans les sources
+/// (contrôle parental déjà appliqué).
+List<Channel> customChannels(ChannelsData data, CustomGroup g) => [for (final k in g.channels) ?data.byKey[k]];
 
 final liveCategoriesProvider = Provider<LiveCategories>((ref) {
   final data = ref.watch(channelsProvider).value;
@@ -197,7 +211,8 @@ final liveCategoriesProvider = Provider<LiveCategories>((ref) {
     countries = [for (final c in countries) if (!hidden.contains(countryFilter(c))) c];
     groups = [for (final g in groups) if (!hidden.contains(g)) g];
   }
-  return LiveCategories(countries, groups);
+  final custom = organize || hidden.isEmpty ? order.custom : [for (final g in order.custom) if (!hidden.contains(g.filter)) g];
+  return LiveCategories(countries, groups, custom);
 });
 
 /// Chaînes de la catégorie choisie, rangées selon le choix de l'utilisateur
@@ -208,11 +223,14 @@ final orderedChannelsProvider = Provider<List<Channel>>((ref) {
   final cat = ref.watch(liveFilterProvider.select((f) => f.category));
   final order = ref.watch(channelOrderProvider);
   final organize = ref.watch(organizeModeProvider);
+  final custom = cat != null && cat.startsWith(kCustomPrefix) ? order.customById(cat.substring(kCustomPrefix.length)) : null;
   var base = cat == null
       ? data.channels
-      : cat.startsWith('pays:')
-          ? data.byCountry[cat.substring(5)] ?? const <Channel>[]
-          : data.byCategory[cat] ?? const <Channel>[];
+      : custom != null
+          ? customChannels(data, custom)
+          : cat.startsWith('pays:')
+              ? data.byCountry[cat.substring(5)] ?? const <Channel>[]
+              : data.byCategory[cat] ?? const <Channel>[];
   base = applyOrder(base, order.channels[cat ?? kAllChannelsId] ?? const [], (c) => c.key);
   if (organize) return base;
   final hk = order.hiddenChannels;
@@ -229,12 +247,18 @@ final orderedChannelsProvider = Provider<List<Channel>>((ref) {
   ];
 });
 
-/// Chaînes visibles selon la catégorie, le rangement et la recherche.
+/// Chaînes visibles selon la catégorie, le rangement et la recherche
+/// (par nom, pays ou catégorie d'origine).
 final visibleChannelsProvider = Provider<List<Channel>>((ref) {
   final base = ref.watch(orderedChannelsProvider);
   final q = ref.watch(liveFilterProvider.select((f) => f.query)).trim().toLowerCase();
   if (q.isEmpty) return base;
-  return base.where((c) => c.name.toLowerCase().contains(q)).toList(growable: false);
+  final countries = <String, String>{};
+  bool match(Channel c) =>
+      c.name.toLowerCase().contains(q) ||
+      c.group.toLowerCase().contains(q) ||
+      (countries[c.country] ??= Country.label(c.country).toLowerCase()).contains(q);
+  return base.where(match).toList(growable: false);
 });
 
 bool _isVod(String url) => isVodUrl(url);

@@ -10,6 +10,27 @@ const kOrderKey = 'zelvora.order.v1';
 /// Identifiant de la liste « Toutes les chaînes » dans [ChannelOrder.channels].
 const kAllChannelsId = '*';
 
+/// Préfixe des catégories personnalisées dans le filtre de la TV en direct.
+const kCustomPrefix = 'perso:';
+
+/// Catégorie créée par l'utilisateur : un nom et des chaînes (identifiants stables).
+/// Les chaînes restent aussi dans leurs catégories d'origine.
+class CustomGroup {
+  const CustomGroup({required this.id, required this.name, this.channels = const []});
+  final String id;
+  final String name;
+  final List<String> channels;
+
+  String get filter => '$kCustomPrefix$id';
+
+  CustomGroup copyWith({String? name, List<String>? channels}) =>
+      CustomGroup(id: id, name: name ?? this.name, channels: channels ?? this.channels);
+
+  Map<String, dynamic> toJson() => {'i': id, 'n': name, 'k': channels};
+  static CustomGroup fromJson(Map j) =>
+      CustomGroup(id: '${j['i']}', name: '${j['n']}', channels: [for (final e in (j['k'] as List? ?? const [])) '$e']);
+}
+
 /// Rangement personnel de la TV en direct (propre à chaque profil) :
 /// ordre des pays, des catégories et des chaînes, éléments masqués.
 /// Les éléments sont repérés par leur nom (catégories), leur code (pays) ou
@@ -22,6 +43,8 @@ class ChannelOrder {
     this.channels = const {},
     this.hiddenCategories = const {},
     this.hiddenChannels = const {},
+    this.custom = const [],
+    this.renames = const {},
   });
   static const empty = ChannelOrder();
 
@@ -35,8 +58,27 @@ class ChannelOrder {
   final Set<String> hiddenCategories;
   final Set<String> hiddenChannels;
 
+  /// Catégories personnalisées, dans leur ordre d'affichage.
+  final List<CustomGroup> custom;
+
+  /// Noms choisis par l'utilisateur pour les catégories (« pays:FR » ou nom d'origine).
+  final Map<String, String> renames;
+
   bool get isEmpty =>
-      countries.isEmpty && groups.isEmpty && channels.isEmpty && hiddenCategories.isEmpty && hiddenChannels.isEmpty;
+      countries.isEmpty &&
+      groups.isEmpty &&
+      channels.isEmpty &&
+      hiddenCategories.isEmpty &&
+      hiddenChannels.isEmpty &&
+      custom.isEmpty &&
+      renames.isEmpty;
+
+  CustomGroup? customById(String id) {
+    for (final g in custom) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
 
   ChannelOrder copyWith({
     List<String>? countries,
@@ -44,6 +86,8 @@ class ChannelOrder {
     Map<String, List<String>>? channels,
     Set<String>? hiddenCategories,
     Set<String>? hiddenChannels,
+    List<CustomGroup>? custom,
+    Map<String, String>? renames,
   }) =>
       ChannelOrder(
         countries: countries ?? this.countries,
@@ -51,6 +95,8 @@ class ChannelOrder {
         channels: channels ?? this.channels,
         hiddenCategories: hiddenCategories ?? this.hiddenCategories,
         hiddenChannels: hiddenChannels ?? this.hiddenChannels,
+        custom: custom ?? this.custom,
+        renames: renames ?? this.renames,
       );
 
   String encode() => jsonEncode({
@@ -59,6 +105,8 @@ class ChannelOrder {
         'ch': channels,
         'hc': hiddenCategories.toList(),
         'hk': hiddenChannels.toList(),
+        'p': [for (final g in custom) g.toJson()],
+        'r': renames,
       });
 
   static ChannelOrder decode(String? raw) {
@@ -72,6 +120,8 @@ class ChannelOrder {
         channels: {for (final e in (j['ch'] as Map? ?? const {}).entries) '${e.key}': l(e.value)},
         hiddenCategories: l(j['hc']).toSet(),
         hiddenChannels: l(j['hk']).toSet(),
+        custom: [for (final e in (j['p'] as List? ?? const [])) CustomGroup.fromJson(e as Map)],
+        renames: {for (final e in (j['r'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
       );
     } catch (_) {
       return empty;
@@ -156,8 +206,68 @@ class ChannelOrderNotifier extends Notifier<ChannelOrder> {
     return _set(state.copyWith(hiddenChannels: s));
   }
 
-  /// Retour à l'ordre d'origine de la playlist (tout est de nouveau visible).
-  Future<void> reset() => _set(ChannelOrder.empty);
+  /// Retour au classement du fournisseur : ordre, noms et éléments masqués.
+  /// Les catégories personnalisées sont gardées (elles se suppriment une par une).
+  Future<void> reset() => _set(ChannelOrder(custom: state.custom));
+
+  /// Crée une catégorie personnalisée (en tête de « Mes catégories »), avec
+  /// éventuellement des chaînes. Renvoie son identifiant.
+  Future<String> createGroup(String name, [List<String> keys = const []]) async {
+    final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final clean = name.trim().isEmpty ? 'Ma catégorie' : name.trim();
+    await _set(state.copyWith(custom: [...state.custom, CustomGroup(id: id, name: clean, channels: _unique(keys))]));
+    return id;
+  }
+
+  Future<void> deleteGroup(String id) {
+    final f = '$kCustomPrefix$id';
+    return _set(state.copyWith(
+      custom: [for (final g in state.custom) if (g.id != id) g],
+      channels: {...state.channels}..remove(f),
+      hiddenCategories: {...state.hiddenCategories}..remove(f),
+    ));
+  }
+
+  /// Renomme une catégorie (personnalisée ou d'origine). Un nom vide rend le nom d'origine.
+  Future<void> rename(String filter, String name) {
+    final n = name.trim();
+    if (filter.startsWith(kCustomPrefix)) {
+      final id = filter.substring(kCustomPrefix.length);
+      return _set(state.copyWith(custom: [
+        for (final g in state.custom) g.id == id && n.isNotEmpty ? g.copyWith(name: n) : g,
+      ]));
+    }
+    final r = {...state.renames};
+    n.isEmpty ? r.remove(filter) : r[filter] = n;
+    return _set(state.copyWith(renames: r));
+  }
+
+  Future<void> setGroupsOrder(List<String> ids) {
+    final byId = {for (final g in state.custom) g.id: g};
+    return _set(state.copyWith(custom: [for (final id in ids) ?byId[id]]));
+  }
+
+  /// Ajoute des chaînes à des catégories personnalisées (sans doublon).
+  Future<void> addToGroups(Iterable<String> groupIds, List<String> keys) {
+    final ids = groupIds.toSet();
+    return _set(state.copyWith(custom: [
+      for (final g in state.custom) ids.contains(g.id) ? g.copyWith(channels: _unique([...g.channels, ...keys])) : g,
+    ]));
+  }
+
+  Future<void> removeFromGroup(String id, Iterable<String> keys) {
+    final out = keys.toSet();
+    final f = '$kCustomPrefix$id';
+    final order = state.channels[f];
+    return _set(state.copyWith(
+      custom: [
+        for (final g in state.custom) g.id == id ? g.copyWith(channels: [for (final k in g.channels) if (!out.contains(k)) k]) : g,
+      ],
+      channels: order == null ? null : {...state.channels, f: [for (final k in order) if (!out.contains(k)) k]},
+    ));
+  }
+
+  static List<String> _unique(List<String> keys) => {...keys}.toList();
 
   /// Recharge depuis le stockage (après une restauration de sauvegarde).
   void reload() => ref.invalidateSelf();
