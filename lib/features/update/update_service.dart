@@ -7,6 +7,12 @@ import 'package:http/http.dart' as http;
 /// Version de l'application, injectée à la compilation (--dart-define=APP_VERSION=x.y.z).
 const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.0.0');
 
+/// Boutique de distribution, injectée à la compilation (--dart-define=STORE=play ou msstore).
+/// Vide pour les versions publiées sur GitHub. Dans une boutique, c'est elle qui
+/// gère les mises à jour : la mise à jour par GitHub est alors désactivée.
+const kStore = String.fromEnvironment('STORE');
+const kIsStoreBuild = kStore != '';
+
 /// Les installeurs sont publiés dans les « Releases » du dépôt GitHub.
 const kReleasesApi = 'https://api.github.com/repos/gwadacycling-create/ZELVORA-TV-/releases/latest';
 
@@ -76,13 +82,13 @@ class UpdateService {
 }
 
 /// Mises à jour automatiques : uniquement l'application Windows.
-final updatesSupportedProvider = Provider<bool>((ref) => Platform.isWindows);
+final updatesSupportedProvider = Provider<bool>((ref) => Platform.isWindows && !kIsStoreBuild);
 
 final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
 
 /// Vérifie au démarrage puis toutes les heures (Windows uniquement).
 final availableUpdateProvider = StreamProvider<UpdateInfo?>((ref) async* {
-  if (!Platform.isWindows) {
+  if (!Platform.isWindows || kIsStoreBuild) {
     yield null;
     return;
   }

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.14.0+27
+version: 0.15.0+28
 
 environment:
   sdk: ^3.13.7
@@ -56,6 +56,19 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  msix: ^3.18.0
+
+# Paquet MSIX pour le Microsoft Store (créé par GitHub Actions, signé par Microsoft).
+# identity_name, publisher et publisher_display_name viennent de Partner Center
+# (Produit > Identité du produit) : la version Store n'est créée qu'une fois remplis.
+msix_config:
+  display_name: ZELVORA TV
+  logo_path: windows/runner/resources/app_icon.ico
+  capabilities: internetClient
+  languages: fr-fr, en-us
+  store: true
+  build_windows: false
+
 flutter:
 
   # The following line ensures that the Material Icons font is

@@ -80,6 +80,17 @@ jobs:
           ZELVORA_KEYSTORE_PASSWORD: ${{ secrets.ZELVORA_KEYSTORE_PASSWORD }}
           ZELVORA_KEY_ALIAS: ${{ secrets.ZELVORA_KEY_ALIAS }}
           ZELVORA_KEY_PASSWORD: ${{ secrets.ZELVORA_KEY_PASSWORD }}
+      # Google Play : fichier AAB, seulement avec la vraie clé de signature.
+      - name: Version Google Play (AAB)
+        if: env.ZELVORA_KEYSTORE_PATH != ''
+        run: |
+          flutter build appbundle --release --dart-define=APP_VERSION=${{ steps.v.outputs.version }} --dart-define=STORE=play
+          mkdir -p dist
+          cp build/app/outputs/bundle/release/app-release.aab "dist/ZELVORA-TV-GooglePlay-${{ steps.v.outputs.version }}.aab"
+        env:
+          ZELVORA_KEYSTORE_PASSWORD: ${{ secrets.ZELVORA_KEYSTORE_PASSWORD }}
+          ZELVORA_KEY_ALIAS: ${{ secrets.ZELVORA_KEY_ALIAS }}
+          ZELVORA_KEY_PASSWORD: ${{ secrets.ZELVORA_KEY_PASSWORD }}
       - name: Noms des fichiers
         run: |
           mkdir -p dist
@@ -88,12 +99,49 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ZELVORA-TV-Android
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/*.aab
+
+  # Microsoft Store : paquet MSIX (sans mise à jour par GitHub), une fois
+  # l'identité Partner Center renseignée dans pubspec.yaml (msix_config).
+  msstore:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identité Microsoft Store renseignée ?
+        id: id
+        shell: pwsh
+        run: |
+          $ok = (Select-String -Path pubspec.yaml -Pattern '^\s+identity_name:\s*\S' -Quiet)
+          "ok=$ok" >> $env:GITHUB_OUTPUT
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: subosito/flutter-action@v2
+        if: steps.id.outputs.ok == 'True'
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - if: steps.id.outputs.ok == 'True'
+        run: flutter pub get
+      - if: steps.id.outputs.ok == 'True'
+        run: flutter build windows --release --dart-define=APP_VERSION=${{ steps.id.outputs.version }} --dart-define=STORE=msstore
+      - if: steps.id.outputs.ok == 'True'
+        shell: pwsh
+        run: |
+          dart run msix:create --version "${{ steps.id.outputs.version }}.0" --output-path dist --output-name "ZELVORA-TV-MicrosoftStore-${{ steps.id.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        if: steps.id.outputs.ok == 'True'
+        with:
+          name: ZELVORA-TV-MicrosoftStore
+          path: dist/*.msix
 
   # Publication de la version (mises à jour automatiques) : uniquement sur main.
   # Windows est indispensable ; Android est ajouté s'il a réussi.
   release:
-    needs: [windows, android]
+    needs: [windows, android, msstore]
     if: always() && needs.windows.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
