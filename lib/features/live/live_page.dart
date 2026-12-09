@@ -8,7 +8,6 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/visuals.dart';
 import '../../core/widgets/country_flag.dart';
 import '../../domain/channel.dart';
-import '../../domain/country.dart';
 import '../../state/library_state.dart';
 import '../../state/order_state.dart';
 import '../../state/sources_state.dart';
@@ -125,7 +124,16 @@ class _LiveLayout extends ConsumerWidget {
             width: showPreview ? 390 : null,
             child: showPreview ? const _ChannelList() : null,
           ),
-          if (!showPreview) const Expanded(child: _ChannelList()),
+          if (!showPreview)
+            Expanded(
+              child: showCats
+                  ? const _ChannelList()
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      _CategoryButton(data: data),
+                      const SizedBox(height: 10),
+                      const Expanded(child: _ChannelList()),
+                    ]),
+            ),
           if (showPreview) ...[
             const SizedBox(width: 22),
             const Expanded(child: _Preview()),
@@ -147,37 +155,95 @@ class _Categories extends ConsumerWidget {
     // puis les catégories d'origine de la playlist, dans l'ordre choisi par l'utilisateur.
     final cats = ref.watch(liveCategoriesProvider);
     if (ref.watch(organizeModeProvider)) return _OrganizeCategories(data: data, cats: cats);
-    final countries = cats.countries;
-    final groups = cats.groups;
+    final order = ref.watch(channelOrderProvider);
+    void pick(String? c) => ref.read(liveFilterProvider.notifier).setCategory(c);
+    // Liste construite à la demande : rapide même avec des centaines de catégories.
+    final items = <Widget Function()>[
+      () => _CategoryCard(
+            label: 'Toutes les chaînes',
+            icon: Icons.grid_view_rounded,
+            count: data.channels.length,
+            selected: selected == null,
+            onTap: () => pick(null),
+          ),
+      if (cats.custom.isNotEmpty) () => const _SectionTitle('Mes catégories'),
+      for (final g in cats.custom)
+        () => _CategoryCard(
+              label: g.name,
+              icon: Icons.star_rounded,
+              count: customChannels(data, g).length,
+              selected: selected == g.filter,
+              onTap: () => pick(g.filter),
+            ),
+      for (final code in cats.countries)
+        () => _CategoryCard(
+              label: categoryLabel(order, countryFilter(code)),
+              icon: Icons.grid_view_rounded,
+              leading: CountryFlagIcon(code: code),
+              count: data.byCountry[code]?.length ?? 0,
+              selected: selected == countryFilter(code),
+              onTap: () => pick(countryFilter(code)),
+            ),
+      if (cats.groups.isNotEmpty) () => const _SectionTitle('Catégories de la playlist'),
+      for (final g in cats.groups)
+        () => _CategoryCard(
+              label: categoryLabel(order, g),
+              icon: categoryIcon(g),
+              count: data.byCategory[g]?.length ?? 0,
+              selected: g == selected,
+              onTap: () => pick(g),
+            ),
+    ];
     return Material(
       type: MaterialType.transparency,
       child: ListView.separated(
         padding: const EdgeInsets.only(top: 6, bottom: 6, left: 2, right: 2),
-        itemCount: countries.length + 1 + (groups.isEmpty ? 0 : 1 + groups.length),
+        itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          if (i == countries.length + 1) return const _SectionTitle('Catégories de la playlist');
-          if (i > countries.length + 1) {
-            final g = groups[i - countries.length - 2];
-            return _CategoryCard(
-              label: g,
-              icon: categoryIcon(g),
-              count: data.byCategory[g]?.length ?? 0,
-              selected: g == selected,
-              onTap: () => ref.read(liveFilterProvider.notifier).setCategory(g),
-            );
-          }
-          final code = i == 0 ? null : countries[i - 1];
-          final cat = code == null ? null : countryFilter(code);
-          return _CategoryCard(
-            label: code == null ? 'Toutes les chaînes' : Country.label(code),
-            icon: Icons.grid_view_rounded,
-            leading: code == null ? null : CountryFlagIcon(code: code),
-            count: code == null ? data.channels.length : data.byCountry[code]?.length ?? 0,
-            selected: cat == selected,
-            onTap: () => ref.read(liveFilterProvider.notifier).setCategory(cat),
-          );
-        },
+        itemBuilder: (context, i) => items[i](),
+      ),
+    );
+  }
+}
+
+/// Téléphone : la colonne des catégories est remplacée par ce bouton,
+/// qui l'ouvre en panneau (mêmes catégories, même mode « Organiser »).
+class _CategoryButton extends ConsumerWidget {
+  const _CategoryButton({required this.data});
+  final ChannelsData data;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cat = ref.watch(liveFilterProvider.select((f) => f.category));
+    final label = cat == null ? 'Toutes les chaînes' : categoryLabel(ref.watch(channelOrderProvider), cat);
+    return OutlinedButton.icon(
+      key: const Key('category-button'),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.background,
+        builder: (context) => SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.8,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+            child: Consumer(builder: (context, ref, _) {
+              // Choisir une catégorie (hors mode « Organiser ») ferme le panneau.
+              ref.listen(liveFilterProvider.select((f) => f.category), (_, _) {
+                if (!ref.read(organizeModeProvider)) Navigator.pop(context);
+              });
+              return _Categories(data: data);
+            }),
+          ),
+        ),
+      ),
+      icon: const Icon(Icons.category_rounded),
+      label: Text('Catégorie : $label', maxLines: 1, overflow: TextOverflow.ellipsis),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        alignment: Alignment.centerLeft,
+        side: const BorderSide(color: AppColors.border),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -211,9 +277,17 @@ class _OrganizeCategoriesState extends ConsumerState<_OrganizeCategories> with _
     final data = widget.data;
     final countries = widget.cats.countries;
     final groups = widget.cats.groups;
-    final hidden = ref.watch(channelOrderProvider.select((o) => o.hiddenCategories));
+    final custom = widget.cats.custom;
+    final state = ref.watch(channelOrderProvider);
+    final hidden = state.hiddenCategories;
     final order = ref.read(channelOrderProvider.notifier);
     final selected = ref.watch(liveFilterProvider).category;
+
+    void moveCustom(int from, int to) {
+      if (to < 0 || to >= custom.length) return;
+      order.setGroupsOrder([for (final g in moveItem(custom, from, to)) g.id]);
+      afterMove(custom[from].filter, to < from);
+    }
 
     void moveCountry(int from, int to) {
       if (to < 0 || to >= countries.length) return;
@@ -232,6 +306,10 @@ class _OrganizeCategoriesState extends ConsumerState<_OrganizeCategories> with _
           index: i,
           leading: leading,
           label: label,
+          menu: {
+            'Renommer': () => _renameCategory(context, ref, id),
+            if (id.startsWith(kCustomPrefix)) 'Supprimer': () => _deleteCategory(context, ref, id),
+          },
           hidden: hidden.contains(id),
           selected: selected == id,
           upNode: node('$id/up'),
@@ -264,18 +342,43 @@ class _OrganizeCategoriesState extends ConsumerState<_OrganizeCategories> with _
             ),
           ),
         ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 14, left: 4),
+            child: Row(children: [
+              const Expanded(
+                child: Text('Mes catégories',
+                    style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700, fontSize: 14)),
+              ),
+              TextButton.icon(
+                key: const Key('group-create'),
+                onPressed: () => _createCategory(context, ref),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Nouvelle'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+              ),
+            ]),
+          ),
+        ),
+        sliverList(
+          custom.length,
+          (i) => row(custom[i].filter, i, custom.length, const Icon(Icons.star_rounded, color: AppColors.accent, size: 24),
+              custom[i].name, moveCustom),
+          moveCustom,
+        ),
+        const SliverToBoxAdapter(child: _SectionTitle('Pays')),
         sliverList(
           countries.length,
           (i) => row(countryFilter(countries[i]), i, countries.length, CountryFlagIcon(code: countries[i]),
-              Country.label(countries[i]), moveCountry),
+              categoryLabel(state, countryFilter(countries[i])), moveCountry),
           moveCountry,
         ),
         if (groups.isNotEmpty) ...[
           const SliverToBoxAdapter(child: _SectionTitle('Catégories de la playlist')),
           sliverList(
             groups.length,
-            (i) => row(groups[i], i, groups.length, Icon(categoryIcon(groups[i]), color: Colors.white, size: 24), groups[i],
-                moveGroup),
+            (i) => row(groups[i], i, groups.length, Icon(categoryIcon(groups[i]), color: Colors.white, size: 24),
+                categoryLabel(state, groups[i]), moveGroup),
             moveGroup,
           ),
         ],
@@ -326,8 +429,18 @@ class _OrganizeRow extends StatelessWidget {
     this.onUp,
     this.onDown,
     this.height = 60,
+    this.menu = const {},
+    this.checked,
+    this.onCheck,
   });
   final int index;
+
+  /// Actions du menu « ⋮ » (libellé -> action).
+  final Map<String, VoidCallback> menu;
+
+  /// Case de sélection (chaînes) : null = pas de case.
+  final bool? checked;
+  final VoidCallback? onCheck;
   final Widget leading;
   final String label;
   final String? subtitle;
@@ -367,6 +480,8 @@ class _OrganizeRow extends StatelessWidget {
           border: Border.all(color: selected ? AppColors.accent : AppColors.border, width: selected ? 2 : 1),
         ),
         child: Row(children: [
+          if (checked != null)
+            Checkbox(key: const Key('order-check'), value: checked, onChanged: (_) => onCheck?.call()),
           ReorderableDragStartListener(
             index: index,
             child: const MouseRegion(
@@ -410,6 +525,15 @@ class _OrganizeRow extends StatelessWidget {
           ]),
           btn(hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded, hidden ? 'Afficher' : 'Masquer', onToggle,
               key: const Key('order-hide')),
+          if (menu.isNotEmpty)
+            PopupMenuButton<VoidCallback>(
+              key: const Key('order-menu'),
+              tooltip: 'Plus d’actions',
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.more_vert_rounded, size: 22),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [for (final e in menu.entries) PopupMenuItem(value: e.value, child: Text(e.key))],
+            ),
         ]),
       ),
     );
@@ -508,6 +632,7 @@ class _ChannelList extends ConsumerWidget {
               child: Text('Glissez la poignée ou utilisez les flèches pour ranger. L’œil masque ou affiche.',
                   style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
             ),
+          if (organize) _SelectionBar(visible: list),
           const SizedBox(height: 10),
           TextField(
             decoration: InputDecoration(
@@ -561,12 +686,195 @@ class _ChannelList extends ConsumerWidget {
   }
 }
 
+/// Chaînes cochées en mode « Organiser » (identifiants stables).
+final selectedChannelsProvider = NotifierProvider<SelectedChannelsNotifier, Set<String>>(SelectedChannelsNotifier.new);
+
+class SelectedChannelsNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    // Sélection vidée en quittant le mode « Organiser ».
+    ref.watch(organizeModeProvider);
+    return const {};
+  }
+
+  void toggle(String key) => state = state.contains(key) ? ({...state}..remove(key)) : {...state, key};
+  void addAll(Iterable<String> keys) => state = {...state, ...keys};
+  void clear() => state = const {};
+}
+
+Future<String?> _askName(BuildContext context, {required String title, String initial = '', String action = 'Valider'}) {
+  final ctl = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        key: const Key('group-name'),
+        controller: ctl,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: 'Ex. : Caraïbes – Antilles'),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(key: const Key('group-name-ok'), onPressed: () => Navigator.pop(context, ctl.text), child: Text(action)),
+      ],
+    ),
+  );
+}
+
+Future<void> _createCategory(BuildContext context, WidgetRef ref, [List<String> keys = const []]) async {
+  final name = await _askName(context, title: 'Nouvelle catégorie', action: 'Créer');
+  if (name == null) return;
+  await ref.read(channelOrderProvider.notifier).createGroup(name, keys);
+}
+
+Future<void> _renameCategory(BuildContext context, WidgetRef ref, String filter) async {
+  final current = categoryLabel(ref.read(channelOrderProvider), filter);
+  final custom = filter.startsWith(kCustomPrefix);
+  final name = await _askName(context, title: custom ? 'Renommer la catégorie' : 'Renommer (laisser vide pour le nom d’origine)',
+      initial: current);
+  if (name == null) return;
+  await ref.read(channelOrderProvider.notifier).rename(filter, name);
+}
+
+Future<void> _deleteCategory(BuildContext context, WidgetRef ref, String filter) async {
+  final name = categoryLabel(ref.read(channelOrderProvider), filter);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Supprimer « $name » ?'),
+      content: const Text('Seule votre catégorie est supprimée : les chaînes restent dans leurs catégories d’origine.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+        FilledButton(key: const Key('group-delete-ok'), onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  if (ref.read(liveFilterProvider).category == filter) ref.read(liveFilterProvider.notifier).setCategory(null);
+  await ref.read(channelOrderProvider.notifier).deleteGroup(filter.substring(kCustomPrefix.length));
+}
+
+/// Ajoute les chaînes cochées à une ou plusieurs catégories personnalisées.
+Future<void> _addSelectedToGroups(BuildContext context, WidgetRef ref) async {
+  final keys = ref.read(selectedChannelsProvider).toList();
+  if (keys.isEmpty) return;
+  final chosen = await showDialog<Set<String>>(
+    context: context,
+    builder: (context) => _GroupPicker(count: keys.length),
+  );
+  if (chosen == null) return;
+  final order = ref.read(channelOrderProvider.notifier);
+  if (chosen.contains('')) {
+    if (!context.mounted) return;
+    await _createCategory(context, ref, keys);
+    chosen.remove('');
+  }
+  if (chosen.isNotEmpty) await order.addToGroups(chosen, keys);
+  ref.read(selectedChannelsProvider.notifier).clear();
+}
+
+class _GroupPicker extends ConsumerStatefulWidget {
+  const _GroupPicker({required this.count});
+  final int count;
+
+  @override
+  ConsumerState<_GroupPicker> createState() => _GroupPickerState();
+}
+
+class _GroupPickerState extends ConsumerState<_GroupPicker> {
+  final _chosen = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = ref.watch(channelOrderProvider.select((o) => o.custom));
+    return AlertDialog(
+      title: Text('Ajouter ${widget.count} chaîne${widget.count > 1 ? 's' : ''} à…'),
+      content: SizedBox(
+        width: 380,
+        child: ListView(shrinkWrap: true, children: [
+          for (final g in groups)
+            CheckboxListTile(
+              key: ValueKey('pick-${g.id}'),
+              value: _chosen.contains(g.id),
+              onChanged: (_) => setState(() => _chosen.contains(g.id) ? _chosen.remove(g.id) : _chosen.add(g.id)),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(g.name),
+            ),
+          CheckboxListTile(
+            key: const Key('pick-new'),
+            value: _chosen.contains(''),
+            onChanged: (_) => setState(() => _chosen.contains('') ? _chosen.remove('') : _chosen.add('')),
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Nouvelle catégorie…'),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          key: const Key('pick-ok'),
+          onPressed: _chosen.isEmpty ? null : () => Navigator.pop(context, {..._chosen}),
+          child: const Text('Ajouter'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Barre d'actions sur les chaînes cochées.
+class _SelectionBar extends ConsumerWidget {
+  const _SelectionBar({required this.visible});
+  final List<Channel> visible;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sel = ref.watch(selectedChannelsProvider);
+    final cat = ref.watch(liveFilterProvider.select((f) => f.category));
+    final notifier = ref.read(selectedChannelsProvider.notifier);
+    final inCustom = cat != null && cat.startsWith(kCustomPrefix);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(sel.isEmpty ? 'Cochez des chaînes pour les regrouper' : '${sel.length} sélectionnée${sel.length > 1 ? 's' : ''}',
+            style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+        TextButton(
+          key: const Key('select-all'),
+          onPressed: () => notifier.addAll([for (final c in visible) c.key]),
+          child: const Text('Tout cocher'),
+        ),
+        if (sel.isNotEmpty) ...[
+          FilledButton.icon(
+            key: const Key('selection-add'),
+            onPressed: () => _addSelectedToGroups(context, ref),
+            icon: const Icon(Icons.playlist_add_rounded, size: 20),
+            label: const Text('Ajouter à…'),
+          ),
+          if (inCustom)
+            OutlinedButton.icon(
+              key: const Key('selection-remove'),
+              onPressed: () async {
+                await ref.read(channelOrderProvider.notifier).removeFromGroup(cat.substring(kCustomPrefix.length), sel);
+                notifier.clear();
+              },
+              icon: const Icon(Icons.playlist_remove_rounded, size: 20),
+              label: const Text('Retirer'),
+            ),
+          TextButton(key: const Key('selection-clear'), onPressed: notifier.clear, child: const Text('Décocher')),
+        ],
+      ]),
+    );
+  }
+}
+
 Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Revenir à l’ordre d’origine ?'),
-      content: const Text('Les chaînes et les catégories reprennent l’ordre de la playlist, et tout ce qui était masqué réapparaît.'),
+      content: const Text('Les chaînes et les catégories reprennent l’ordre et les noms du fournisseur, et tout ce qui était masqué '
+          'réapparaît. Vos catégories personnalisées sont conservées.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
         FilledButton(
@@ -608,6 +916,7 @@ class _OrganizeChannelsState extends ConsumerState<_OrganizeChannels> with _Move
   Widget build(BuildContext context) {
     final list = widget.list;
     final hidden = ref.watch(channelOrderProvider.select((o) => o.hiddenChannels));
+    final selected = ref.watch(selectedChannelsProvider);
     return ReorderableListView.builder(
       itemCount: list.length,
       itemExtent: 82,
@@ -636,6 +945,8 @@ class _OrganizeChannelsState extends ConsumerState<_OrganizeChannels> with _Move
           onUp: i == 0 ? null : () => _move(i, i - 1),
           onDown: i == list.length - 1 ? null : () => _move(i, i + 1),
           onToggle: () => ref.read(channelOrderProvider.notifier).toggleChannel(c.key),
+          checked: selected.contains(c.key),
+          onCheck: () => ref.read(selectedChannelsProvider.notifier).toggle(c.key),
         );
       },
     );
