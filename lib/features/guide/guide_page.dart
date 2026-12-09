@@ -29,7 +29,7 @@ class GuidePage extends ConsumerStatefulWidget {
 class _GuidePageState extends ConsumerState<GuidePage> {
   static const _slotWidth = 160.0; // 30 minutes
   static const _rowHeight = 58.0;
-  static const _channelCol = 230.0;
+  double _channelCol = 230;
   int _day = 0;
   Channel? _selected;
   Programme? _programme;
@@ -69,28 +69,33 @@ class _GuidePageState extends ConsumerState<GuidePage> {
     final slots = List.generate(48, (i) => start.add(Duration(minutes: 30 * i)));
     final nowX = now.difference(start).inMinutes / 30 * _slotWidth;
     final selected = _selected ?? (channels.isEmpty ? null : channels.first);
+    // Téléphone : en-tête plus compact et colonne des chaînes plus étroite.
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    _channelCol = narrow ? 150 : 230;
 
     return Stack(children: [
       HeroHeader(
-        height: 230,
+        height: narrow ? 170 : 230,
         sunX: 0.68,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(40, 24, 32, 0),
+          padding: EdgeInsets.fromLTRB(narrow ? 20 : 40, narrow ? 16 : 24, 32, 0),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Guide TV', style: TextStyle(fontSize: 46, fontWeight: FontWeight.w900)),
-                SizedBox(height: 4),
-                Text('Consultez le programme TV, naviguez entre les chaînes et ne manquez rien de vos émissions.',
-                    style: TextStyle(fontSize: 16, color: Color(0xFFE4E4E7))),
+                Text('Guide TV', style: TextStyle(fontSize: narrow ? 32 : 46, fontWeight: FontWeight.w900)),
+                if (!narrow) ...[
+                  const SizedBox(height: 4),
+                  const Text('Consultez le programme TV, naviguez entre les chaînes et ne manquez rien de vos émissions.',
+                      style: TextStyle(fontSize: 16, color: Color(0xFFE4E4E7))),
+                ],
               ]),
             ),
-            const TopBar(),
+            if (!narrow) const TopBar(),
           ]),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(32, 150, 32, 24),
+        padding: EdgeInsets.fromLTRB(narrow ? 12 : 32, narrow ? 80 : 150, narrow ? 12 : 32, 24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // Sélecteur de jour (défile si les noms de jours sont longs).
           SingleChildScrollView(
@@ -139,7 +144,7 @@ class _GuidePageState extends ConsumerState<GuidePage> {
                             SizedBox(
                               height: 50,
                               child: Row(children: [
-                                const SizedBox(width: _channelCol),
+                                SizedBox(width: _channelCol),
                                 for (final s in slots)
                                   SizedBox(
                                     width: _slotWidth,
@@ -260,6 +265,79 @@ class _DetailCard extends ConsumerWidget {
     final now = DateTime.now();
     final replay = programme != null && channel.canReplay(programme!, now);
     final past = programme != null && !programme!.stop.isAfter(now);
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final buttons = <Widget>[
+      if (replay && past)
+        FilledButton.icon(
+          onPressed: () => _replay(context, ref),
+          icon: const Icon(Icons.replay_rounded),
+          label: const Text('Revoir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        )
+      else ...[
+        if (replay) ...[
+          OutlinedButton.icon(
+            onPressed: () => _replay(context, ref),
+            icon: const Icon(Icons.replay_rounded),
+            label: const Text('Depuis le début'),
+          ),
+          const SizedBox(width: 10),
+        ],
+        FilledButton.icon(
+          onPressed: () {
+            ref.read(currentChannelProvider.notifier).play(channel);
+            context.push('/player');
+          },
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Regarder', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        ),
+      ],
+    ];
+    final info = Row(children: [
+      Container(
+        width: narrow ? 90 : 150,
+        height: narrow ? 56 : 84,
+        decoration: BoxDecoration(gradient: tileGradient(channel.name), borderRadius: BorderRadius.circular(10)),
+        alignment: Alignment.center,
+        child: ChannelLogo(url: channel.logo, size: narrow ? 40 : 56, boxed: false, fallbackIcon: categoryIcon(channel.group)),
+      ),
+      SizedBox(width: narrow ? 12 : 20),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(programme?.title ?? channel.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: narrow ? 18 : 24, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(
+            programme == null
+                ? (channel.group.isEmpty ? 'Chaîne en direct' : channel.group)
+                : '${channel.name} · ${_fmtDay(programme!.start)} · ${_hhmm(programme!.start)} – ${_hhmm(programme!.stop)}',
+            maxLines: narrow ? 2 : null,
+            overflow: narrow ? TextOverflow.ellipsis : null,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          if (programme != null && programme!.description.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(programme!.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ],
+        ]),
+      ),
+    ]);
+    if (narrow) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          info,
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: buttons),
+        ]),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -267,57 +345,7 @@ class _DetailCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(children: [
-        Container(
-          width: 150,
-          height: 84,
-          decoration: BoxDecoration(gradient: tileGradient(channel.name), borderRadius: BorderRadius.circular(10)),
-          alignment: Alignment.center,
-          child: ChannelLogo(url: channel.logo, size: 56, boxed: false, fallbackIcon: categoryIcon(channel.group)),
-        ),
-        const SizedBox(width: 20),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(programme?.title ?? channel.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 4),
-            Text(
-              programme == null
-                  ? (channel.group.isEmpty ? 'Chaîne en direct' : channel.group)
-                  : '${channel.name} · ${_fmtDay(programme!.start)} · ${_hhmm(programme!.start)} – ${_hhmm(programme!.stop)}',
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            if (programme != null && programme!.description.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(programme!.description, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-          ]),
-        ),
-        if (replay && past)
-          FilledButton.icon(
-            onPressed: () => _replay(context, ref),
-            icon: const Icon(Icons.replay_rounded),
-            label: const Text('Revoir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-          )
-        else ...[
-          if (replay) ...[
-            OutlinedButton.icon(
-              onPressed: () => _replay(context, ref),
-              icon: const Icon(Icons.replay_rounded),
-              label: const Text('Depuis le début'),
-            ),
-            const SizedBox(width: 10),
-          ],
-          FilledButton.icon(
-            onPressed: () {
-              ref.read(currentChannelProvider.notifier).play(channel);
-              context.push('/player');
-            },
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Regarder', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-          ),
-        ],
-      ]),
+      child: Row(children: [Expanded(child: info), ...buttons]),
     );
   }
 }

@@ -1,5 +1,7 @@
 # Politique de confidentialité — ZELVORA TV
 
+Version officielle : https://gwadacycling-create.github.io/ZELVORA-TV-/confidentialite.html
+
 Dernière mise à jour : 9 décembre 2026
 
 ZELVORA TV est un lecteur IPTV pour Windows, Android et Android TV. Cette page explique quelles données l'application utilise. En résumé : **nous ne collectons aucune donnée personnelle**. Tout reste sur votre appareil.

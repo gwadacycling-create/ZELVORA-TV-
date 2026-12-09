@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -75,8 +76,7 @@ class SettingsPage extends ConsumerWidget {
               style: TextStyle(color: AppColors.textSecondary),
             ),
             SizedBox(height: 8),
-            Text('Politique de confidentialité : github.com/gwadacycling-create/ZELVORA-TV-/blob/main/PRIVACY.md',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+            _SiteLinks(),
           ],
         ),
       ],
@@ -678,5 +678,38 @@ class ParentalSwitch extends ConsumerWidget {
         }
       },
     );
+  }
+}
+
+/// Site officiel de ZELVORA TV (GitHub Pages).
+const kSiteUrl = 'https://gwadacycling-create.github.io/ZELVORA-TV-/';
+
+/// Liens vers le site : confidentialité, conditions, assistance.
+class _SiteLinks extends StatelessWidget {
+  const _SiteLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget link(String label, String page) => TextButton(
+          onPressed: () async {
+            final url = '$kSiteUrl$page';
+            var ok = false;
+            try {
+              ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+            } catch (_) {}
+            // Pas de navigateur (fréquent sur Android TV) : on affiche l'adresse.
+            if (!ok && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ouvrez cette adresse sur un autre appareil : $url')));
+            }
+          },
+          style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
+          child: Text(label),
+        );
+    return Wrap(spacing: 4, children: [
+      link('Politique de confidentialité', 'confidentialite.html'),
+      link('Conditions d’utilisation', 'conditions.html'),
+      link('Assistance', 'assistance.html'),
+      link('Site officiel', ''),
+    ]);
   }
 }

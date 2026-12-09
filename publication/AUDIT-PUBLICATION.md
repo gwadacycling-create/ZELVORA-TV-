@@ -39,3 +39,23 @@ Anomalie introduite par moi le 9/12 et à corriger : le guide `boutiques/guide-p
 | C9 | User-Agent : s'identifier « ZELVORA-TV » en plus de « VLC » (aujourd'hui l'appli se présente comme VLC) | source_repository.dart | Moyen : certains fournisseurs refusent les lecteurs inconnus. À décider |
 
 Décisions nécessaires de votre part : stratégie de signature (GOOGLE-PLAY.md §4), adresse e-mail de contact publique pour le site et les boutiques, C9.
+
+## Corrections appliquées (validées le 9/12, version 0.16.0)
+
+| # | Statut | Preuve |
+|---|---|---|
+| C1 | ✅ | `android:allowBackup="false"`, `fullBackupContent="false"` (AndroidManifest.xml) |
+| C2 | ✅ | `ACCESS_NETWORK_STATE` retirée |
+| C3 | ✅ | CI : copie de msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll dans `Release\` avant l'installeur et le MSIX. 🔍 Démarrage sur un Windows neuf à confirmer |
+| C4 | ✅ | .gitignore : *.jks, *.keystore, *.p12, *.pfx, *.pem, key.properties, *secrets*.txt, .env |
+| C5 | ✅ | Réglages > À propos : boutons Politique de confidentialité, Conditions, Assistance, Site officiel (url_launcher). Sans navigateur (fréquent sur TV), l'adresse s'affiche. Test : publication_test |
+| C6 | ✅ | Site dans `docs/` : index, confidentialite, conditions, assistance (FAQ, contact, suppression des données), demo.m3u. ⛔ À activer : Settings > Pages > Branch main, dossier /docs |
+| C7 | ✅ | publication/assets : icône 512, image 1024 × 500, bannière TV 1280 × 720, 16 captures (téléphone 1082 × 2100, tablette 2560 × 1600, TV 1920 × 1080, Windows 1600 × 1000) avec la playlist de démonstration. Générées par `tool/store_assets_test.dart` |
+| C8 | ✅ | Guide corrigé |
+
+Défauts trouvés pendant la création des captures, et corrigés :
+- Téléviseur 1080p (densité 2, soit 960 × 540 points) : le menu latéral débordait en bas (Réglages inaccessible). Le menu défile désormais si l'écran est peu haut, sans changement visuel ailleurs.
+- Téléphone : la page Guide TV était illisible (titre et texte superposés à la grille, colonne des chaînes trop large). En-tête compact et fiche adaptée, uniquement sur écran étroit. Le design Windows/tablette/TV est inchangé.
+- Test : publication_test vérifie l'absence de débordement sur TV et téléphone (Accueil, TV en direct, Guide, Réglages).
+
+Tests : `flutter analyze` sans problème, 90 tests réussis.

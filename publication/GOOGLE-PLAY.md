@@ -20,10 +20,10 @@
 |---|---|---|
 | INTERNET | ✅ | Indispensable |
 | WAKE_LOCK | ✅ | Utilisée par wakelock_plus (écran allumé pendant la lecture) |
-| ACCESS_NETWORK_STATE | ❌ | Déclarée par nous, aucun code ne l'utilise → correction C2 |
+| ACCESS_NETWORK_STATE | ✅ | Retirée en 0.16.0 (C2) |
 | android.permission.DUMP | ✅ | N'est pas demandée : c'est la protection du récepteur androidx.profileinstaller |
 | `usesCleartextTraffic="true"` | 🔍 | Nécessaire : la majorité des serveurs IPTV/Xtream sont en HTTP. À justifier dans la fiche (lecteur de sources choisies par l'utilisateur) |
-| allowBackup (défaut = true) | ❌ | Correction C1 |
+| allowBackup | ✅ | false depuis 0.16.0 (C1) |
 
 ## 3. Android TV / Google TV
 

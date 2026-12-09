@@ -41,6 +41,10 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - run: flutter pub get
       - run: flutter build windows --release --dart-define=APP_VERSION=${{ steps.v.outputs.version }}
+      - name: Composants Visual C++ (pour un Windows neuf)
+        shell: pwsh
+        run: |
+          foreach ($d in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') { Copy-Item "$env:WINDIR\System32\$d" build\windows\x64\runner\Release\ }
       - name: Installer Inno Setup
         shell: pwsh
         run: |
@@ -128,6 +132,11 @@ jobs:
         run: flutter pub get
       - if: steps.id.outputs.ok == 'True'
         run: flutter build windows --release --dart-define=APP_VERSION=${{ steps.id.outputs.version }} --dart-define=STORE=msstore
+      - if: steps.id.outputs.ok == 'True'
+        name: Composants Visual C++ (pour un Windows neuf)
+        shell: pwsh
+        run: |
+          foreach ($d in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') { Copy-Item "$env:WINDIR\System32\$d" build\windows\x64\runner\Release\ }
       - if: steps.id.outputs.ok == 'True'
         shell: pwsh
         run: |

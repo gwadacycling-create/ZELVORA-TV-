@@ -102,9 +102,10 @@ http.Client fakeHttp([String body = samplePlaylist]) => MockClient((req) async {
       return http.Response('not found', 404);
     });
 
-Future<FakePlayback> pumpApp(WidgetTester tester, {MemorySecureStore? store, http.Client? client, ProfilesState? profiles}) async {
-  tester.view.physicalSize = const Size(1600, 1000);
-  tester.view.devicePixelRatio = 1;
+Future<FakePlayback> pumpApp(WidgetTester tester,
+    {MemorySecureStore? store, http.Client? client, ProfilesState? profiles, Size size = const Size(1600, 1000), double dpr = 1}) async {
+  tester.view.physicalSize = size * dpr;
+  tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
   final playback = FakePlayback();
   final st = store ?? MemorySecureStore();

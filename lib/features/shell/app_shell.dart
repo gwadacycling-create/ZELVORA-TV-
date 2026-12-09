@@ -46,8 +46,15 @@ class _AppShellState extends State<AppShell> {
             width: expanded ? 280 : 92,
             child: Stack(children: [
               const Positioned.fill(child: _SidebarBackground()),
+              // Défilement si l'écran est peu haut (téléviseur 1080p à densité 2 :
+              // 540 points de haut) ; sinon identique à avant.
               FocusTraversalGroup(
-                child: Column(
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Logo(expanded: expanded, onToggle: () => setState(() => _expanded = !_expanded)),
@@ -66,6 +73,10 @@ class _AppShellState extends State<AppShell> {
                     ),
                     const Spacer(),
                   ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ]),
