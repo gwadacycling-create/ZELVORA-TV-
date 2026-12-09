@@ -11,7 +11,8 @@
         android:banner="@drawable/banner"
         android:label="ZELVORA TV"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -35,6 +36,11 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Moteur d'affichage Skia/OpenGL : avec Impeller (Vulkan), les clés TV
+             32 bits (ex. Xiaomi TV Stick 4K) saturent leur mémoire au démarrage. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -119,6 +119,7 @@ Widget banner(double w, double h, {bool tagline = true}) => MaterialApp(
     );
 
 void main() {
+  androidLauncher();
   testWidgets('icône 512', (tester) async {
     await fonts(tester);
     tester.view.physicalSize = const Size(512, 512);
@@ -175,6 +176,85 @@ void main() {
       await shot(tester, 'capture-$name-3-guide', ratio: dpr);
       await go('/settings');
       await shot(tester, 'capture-$name-4-reglages', ratio: dpr);
+    });
+  }
+}
+
+/// Icônes du lanceur Android (icône adaptative + bannière Android TV), écrites
+/// directement dans android/app/src/main/res. Lancer avec ANDROID_RES=1.
+void androidLauncher() {
+  if (Platform.environment['ANDROID_RES'] == null) return;
+  const res = 'android/app/src/main/res';
+  Future<void> render(WidgetTester tester, Widget w, Size size, String path) async {
+    await fonts(tester);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: DefaultTextStyle(
+        style: const TextStyle(fontFamily: 'Roboto'),
+        child: Center(child: RepaintBoundary(key: const Key('art'), child: SizedBox.fromSize(size: size, child: w))),
+      ),
+    ));
+    await tester.runAsync(() async {
+      final b = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('art')));
+      final img = await b.toImage();
+      final d = await img.toByteData(format: ui.ImageByteFormat.png);
+      File(path)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(d!.buffer.asUint8List());
+    });
+  }
+
+  const gradient = LinearGradient(colors: [Color(0xFFFF7A00), Color(0xFFFFA940)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  for (final (dir, px) in [('mdpi', 108.0), ('hdpi', 162.0), ('xhdpi', 216.0), ('xxhdpi', 324.0), ('xxxhdpi', 432.0)]) {
+    testWidgets('icône adaptative $dir', (tester) async {
+      // Calque de fond : le dégradé orange du logo.
+      await render(tester, const DecoratedBox(decoration: BoxDecoration(gradient: gradient)), Size(px, px),
+          '$res/mipmap-$dir/ic_launcher_background.png');
+      // Calque avant : le Z noir, dans la zone sûre (66/108).
+      await render(
+          tester,
+          Center(
+            child: Text('Z',
+                style: TextStyle(fontSize: px * 0.42, fontWeight: FontWeight.w900, color: Colors.black, height: 1)),
+          ),
+          Size(px, px),
+          '$res/mipmap-$dir/ic_launcher_foreground.png');
+    });
+  }
+  for (final (dir, w) in [('xhdpi', 320.0), ('xxhdpi', 480.0), ('xxxhdpi', 640.0)]) {
+    testWidgets('bannière TV $dir', (tester) async {
+      final h = w * 9 / 16;
+      await render(
+        tester,
+        ColoredBox(
+          color: AppColors.background,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: w * 0.075),
+            child: Row(children: [
+              Logo(size: h * 0.46),
+              SizedBox(width: h * 0.09),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text.rich(
+                    TextSpan(children: [
+                      const TextSpan(text: 'ZELVORA', style: TextStyle(color: Colors.white)),
+                      TextSpan(text: ' TV', style: TextStyle(color: AppColors.accent)),
+                    ]),
+                    style: TextStyle(fontSize: h * 0.2, fontWeight: FontWeight.w900, height: 1, letterSpacing: 0.5),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        Size(w, h),
+        '$res/drawable-$dir/banner.png',
+      );
     });
   }
 }
