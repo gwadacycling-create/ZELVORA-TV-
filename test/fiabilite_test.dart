@@ -15,6 +15,7 @@ import 'package:zelvora_tv/state/library_state.dart';
 import 'package:zelvora_tv/state/parental_state.dart';
 import 'package:zelvora_tv/state/profile_state.dart';
 import 'package:zelvora_tv/state/sources_state.dart';
+import 'package:zelvora_tv/features/settings/settings_page.dart';
 
 import 'helpers.dart';
 
@@ -136,7 +137,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Réglages').first);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('log-export')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.byKey(const Key('log-export')), 300, scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
     expect(find.text('Sauvegarde et assistance'), findsOneWidget);
     expect(find.byKey(const Key('backup-export')), findsOneWidget);
     expect(find.byKey(const Key('backup-restore')), findsOneWidget);
