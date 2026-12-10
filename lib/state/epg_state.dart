@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/freeze_monitor.dart';
 import '../data/source_repository.dart' show kIptvUserAgent;
 import '../data/xmltv.dart';
 import '../domain/channel.dart';
@@ -51,9 +52,14 @@ final epgProvider = FutureProvider<EpgIndex>((ref) async {
 
   final index = EpgIndex();
   final urls = {for (final s in sources) ?repo.epgUrlFor(s)};
-  final parts = await Future.wait(urls.map((u) => load(u, from, to)));
-  for (final p in parts) {
-    index.merge(p);
+  FreezeMonitor.instance.task = 'chargement du guide TV';
+  try {
+    final parts = await Future.wait(urls.map((u) => load(u, from, to)));
+    for (final p in parts) {
+      index.merge(p);
+    }
+  } finally {
+    FreezeMonitor.instance.task = '';
   }
   return index;
 });
