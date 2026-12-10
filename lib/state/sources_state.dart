@@ -60,6 +60,48 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
     state = AsyncData(list);
   }
 
+  /// Enregistre (ou remplace, même id) une source sans la télécharger.
+  Future<void> put(IptvSource source) async {
+    final list = [...(state.value ?? await future)];
+    final i = list.indexWhere((s) => s.id == source.id);
+    i >= 0 ? list[i] = source : list.add(source);
+    await ref.read(sourceRepositoryProvider).saveSources(list);
+    state = AsyncData(list);
+  }
+
+  /// Télécharge les chaînes d'une source enregistrée. Lève [SourceException].
+  Future<int> load(IptvSource source) async {
+    final channels = await ref.read(sourceRepositoryProvider).fetchChannels(source);
+    ref.read(channelCacheProvider)[source.id] = channels;
+    ref.invalidate(channelsProvider);
+    return channels.length;
+  }
+
+  /// Applique la liste des playlists du site : renommées, (dés)activées ou supprimées.
+  Future<bool> reconcileRemote(Map<String, ({String name, bool active})> remote) async {
+    final list = state.value ?? await future;
+    var changed = false;
+    final next = <IptvSource>[];
+    for (final s in list) {
+      final r = s.remoteId == null ? null : remote[s.remoteId];
+      if (s.remoteId != null && r == null) {
+        changed = true;
+        ref.read(channelCacheProvider).remove(s.id);
+        continue;
+      }
+      if (r != null && (r.name != s.name || r.active != s.active)) {
+        changed = true;
+        next.add(s.copyWith(name: r.name.isEmpty ? s.name : r.name, active: r.active));
+        continue;
+      }
+      next.add(s);
+    }
+    if (!changed) return false;
+    await ref.read(sourceRepositoryProvider).saveSources(next);
+    state = AsyncData(next);
+    return true;
+  }
+
   /// Recharge les chaînes de toutes les sources.
   void refresh() {
     ref.read(channelCacheProvider).clear();
@@ -70,7 +112,7 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
 /// Actualisation discrète : télécharge à nouveau chaque source en arrière-plan,
 /// sans vider l'écran. Si une source ne répond pas, l'ancienne liste est gardée.
 final silentRefreshProvider = Provider<Future<void> Function()>((ref) => () async {
-      final sources = ref.read(sourcesProvider).value ?? const <IptvSource>[];
+      final sources = [for (final s in ref.read(sourcesProvider).value ?? const <IptvSource>[]) if (s.active) s];
       if (sources.isEmpty) return;
       final repo = ref.read(sourceRepositoryProvider);
       final cache = ref.read(channelCacheProvider);
@@ -135,7 +177,7 @@ String countryFilter(String code) => 'pays:$code';
 
 final channelsProvider = FutureProvider<ChannelsData>((ref) async {
   final parental = ref.watch(hideAdultProvider);
-  final sources = await ref.watch(sourcesProvider.future);
+  final sources = [for (final s in await ref.watch(sourcesProvider.future)) if (s.active) s];
   final repo = ref.read(sourceRepositoryProvider);
   final cache = ref.read(channelCacheProvider);
   final all = <Channel>[];

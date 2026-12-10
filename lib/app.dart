@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/player/playback.dart';
+import 'state/cloud_state.dart';
 import 'state/sources_state.dart';
 
 class ZelvoraApp extends ConsumerStatefulWidget {
@@ -35,6 +36,10 @@ class _ZelvoraAppState extends ConsumerState<ZelvoraApp> with WidgetsBindingObse
     });
     WidgetsBinding.instance.addObserver(this);
     _schedule(kAutoRefreshEvery);
+    // Liaison au site ZELVORA TV en arrière-plan (jamais bloquante, désactivée en test).
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      Future.microtask(() => ref.read(cloudProvider.notifier).start());
+    }
   }
 
   @override

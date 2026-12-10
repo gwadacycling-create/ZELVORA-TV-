@@ -13,6 +13,7 @@ import '../../state/parental_state.dart';
 import '../profiles/profiles_page.dart';
 import '../update/update_service.dart';
 import 'backup_section.dart';
+import 'site_pairing.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -33,6 +34,7 @@ class SettingsPage extends ConsumerWidget {
               style: TextStyle(color: AppColors.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 16),
+            const SiteStatus(),
             ...switch (sources) {
               AsyncData(:final value) => [for (final s in value) _SourceTile(source: s)],
               AsyncError() => [const Text('Impossible de lire les sources enregistrées.')],
@@ -49,6 +51,12 @@ class SettingsPage extends ConsumerWidget {
                 icon: Icons.dns_rounded,
                 label: 'Compte Xtream Codes',
                 onPressed: () => showDialog(context: context, builder: (_) => const AddXtreamDialog()),
+              ),
+              _SourceButton(
+                key: const Key('site-pairing'),
+                icon: Icons.qr_code_2_rounded,
+                label: 'Configurer depuis le site internet',
+                onPressed: () => showDialog(context: context, builder: (_) => const SitePairingDialog()),
               ),
             ]),
           ],
@@ -71,7 +79,8 @@ class SettingsPage extends ConsumerWidget {
             Text(
               'ZELVORA TV est un lecteur : il ne fournit aucune chaîne, aucun film ni aucune série. '
               'Vous ajoutez vos propres sources (playlist M3U ou compte Xtream Codes), auxquelles vous devez avoir légalement accès. '
-              'Vos identifiants restent chiffrés sur cet appareil et ne sont envoyés à personne d’autre que votre fournisseur.',
+              'Vos identifiants restent chiffrés sur cet appareil et ne sont envoyés qu’à votre fournisseur. '
+              'Les playlists ajoutées depuis le site officiel transitent par lui, chiffrées, puis y sont effacées dès leur réception.',
               key: Key('legal-notice'),
               style: TextStyle(color: AppColors.textSecondary),
             ),
@@ -108,7 +117,8 @@ class _SourceTile extends ConsumerWidget {
           children: [
             Text(
               '${source.kind == SourceKind.xtream ? 'Xtream Codes' : 'M3U'} · ${source.displayLocation}'
-              '${count != null ? ' · $count chaînes' : ''}',
+              '${count != null && source.active ? ' · $count chaînes' : ''}'
+              '${source.remoteId != null ? ' · depuis le site' : ''}${source.active ? '' : ' · désactivée sur le site'}',
               style: const TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 4),
@@ -477,7 +487,7 @@ class _AddXtreamDialogState extends ConsumerState<AddXtreamDialog> {
 }
 
 class _SourceButton extends StatelessWidget {
-  const _SourceButton({required this.icon, required this.label, required this.onPressed});
+  const _SourceButton({super.key, required this.icon, required this.label, required this.onPressed});
   final IconData icon;
   final String label;
   final VoidCallback onPressed;

@@ -4,6 +4,8 @@ import 'package:zelvora_tv/data/source_repository.dart';
 import 'package:zelvora_tv/features/search/search_page.dart';
 import 'package:zelvora_tv/state/parental_state.dart';
 
+import 'package:zelvora_tv/features/settings/settings_page.dart';
+
 import 'helpers.dart';
 import 'live_tv_test.dart' show addPlaylist;
 import 'vod_test.dart' show addXtream;
@@ -55,7 +57,8 @@ void main() {
 
     await tester.tap(find.text('Réglages').first);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('parental-switch')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.byKey(const Key('parental-switch')), 200,
+        scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
     await tester.ensureVisible(find.byKey(const Key('parental-switch')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('parental-switch')));
@@ -73,7 +76,8 @@ void main() {
     // Mauvais code : reste activé.
     await tester.tap(find.text('Réglages').first);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('parental-switch')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.byKey(const Key('parental-switch')), 200,
+        scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
     await tester.ensureVisible(find.byKey(const Key('parental-switch')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('parental-switch')));
