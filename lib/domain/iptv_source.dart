@@ -12,6 +12,8 @@ class IptvSource {
     required this.addedAt,
     this.username,
     this.password,
+    this.remoteId,
+    this.active = true,
   });
 
   final String id;
@@ -27,6 +29,24 @@ class IptvSource {
   final String? username;
   final String? password;
 
+  /// Identifiant de la playlist sur le site ZELVORA TV (null si ajoutée sur l'appareil).
+  final String? remoteId;
+
+  /// Playlist désactivée depuis le site : gardée mais non chargée.
+  final bool active;
+
+  IptvSource copyWith({String? name, bool? active}) => IptvSource(
+        id: id,
+        name: name ?? this.name,
+        kind: kind,
+        location: location,
+        addedAt: addedAt,
+        username: username,
+        password: password,
+        remoteId: remoteId,
+        active: active ?? this.active,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -35,6 +55,8 @@ class IptvSource {
         'addedAt': addedAt.toIso8601String(),
         if (username != null) 'username': username,
         if (password != null) 'password': password,
+        if (remoteId != null) 'remoteId': remoteId,
+        if (!active) 'active': false,
       };
 
   factory IptvSource.fromJson(Map<String, dynamic> j) => IptvSource(
@@ -45,6 +67,8 @@ class IptvSource {
         addedAt: DateTime.parse(j['addedAt'] as String),
         username: j['username'] as String?,
         password: j['password'] as String?,
+        remoteId: j['remoteId'] as String?,
+        active: j['active'] as bool? ?? true,
       );
 
   static String encodeList(List<IptvSource> list) => jsonEncode([for (final s in list) s.toJson()]);

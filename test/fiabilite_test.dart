@@ -141,6 +141,8 @@ void main() {
     expect(find.text('Sauvegarde et assistance'), findsOneWidget);
     expect(find.byKey(const Key('backup-export')), findsOneWidget);
     expect(find.byKey(const Key('backup-restore')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('backup-export')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('backup-export')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('backup-password')), '1234');
