@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_log.dart';
+import '../core/freeze_monitor.dart';
 import '../data/source_repository.dart';
 import '../data/zelvora_api.dart';
 import '../domain/iptv_source.dart';
@@ -59,6 +61,12 @@ class CloudNotifier extends Notifier<CloudState> {
   DeviceCredentials? _creds;
   Timer? _timer;
   bool _busy = false;
+
+  /// Playlists du site dont l'import a échoué (identifiants → heure) : pas de
+  /// nouvel essai à chaque synchronisation, seulement après [_retryAfter]
+  /// ou si les identifiants changent sur le site.
+  final _failed = <String, DateTime>{};
+  static const _retryAfter = Duration(minutes: 30);
 
   @override
   CloudState build() {
@@ -140,6 +148,7 @@ class CloudNotifier extends Notifier<CloudState> {
   Future<String> syncNow() async {
     if (_busy) return state.lastResult ?? '';
     _busy = true;
+    FreezeMonitor.instance.task = 'synchronisation du site';
     state = state.copyWith(syncing: true, clearError: true);
     try {
       final auth = await ensureRegistered();
@@ -176,17 +185,35 @@ class CloudNotifier extends Notifier<CloudState> {
         );
         // Enregistrée chiffrée sur l'appareil AVANT de confirmer la réception
         // (le site efface alors les identifiants de son côté).
+        // Mêmes identifiants que ceux déjà enregistrés et chaînes déjà en
+        // mémoire : on confirme sans tout retélécharger (sinon chaînes, films,
+        // séries et guide étaient rechargés à chaque synchronisation).
+        final cached = ref.read(channelCacheProvider)[source.id];
+        if (existing != null && sameSource(existing, source) && cached != null && cached.isNotEmpty) {
+          await _api.ack(auth, c.playlistId, 'received');
+          await _api.ack(auth, c.playlistId, 'imported');
+          imported++;
+          channels += cached.length;
+          continue;
+        }
+        final sig = '${c.playlistId}|${jsonEncode(source.toJson())}';
+        final failedAt = _failed[sig];
+        if (failedAt != null && DateTime.now().difference(failedAt) < _retryAfter) continue;
         await sources.put(source);
         await _api.ack(auth, c.playlistId, 'received');
         if (!source.active) continue;
         try {
           channels += await sources.load(source);
           imported++;
+          _failed.remove(sig);
           await _api.ack(auth, c.playlistId, 'imported');
         } on SourceException catch (e) {
+          _failed[sig] = DateTime.now();
           errors.add('« $name » : ${e.message}');
           await _api.ack(auth, c.playlistId, 'error', error: e.message);
         } catch (e) {
+          _failed[sig] = DateTime.now();
+          AppLog.instance.warn('Site ZELVORA TV : import de « $name » impossible : $e');
           errors.add('« $name » : lecture impossible');
           await _api.ack(auth, c.playlistId, 'error', error: 'Lecture de la playlist impossible');
         }
@@ -204,6 +231,7 @@ class CloudNotifier extends Notifier<CloudState> {
       state = state.copyWith(error: e.message, syncing: false);
       rethrow;
     } finally {
+      FreezeMonitor.instance.task = '';
       _busy = false;
       if (state.syncing) state = state.copyWith(syncing: false);
     }

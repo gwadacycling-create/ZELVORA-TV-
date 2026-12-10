@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/source_repository.dart';
@@ -65,6 +67,9 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
   Future<void> put(IptvSource source) async {
     final list = [...(state.value ?? await future)];
     final i = list.indexWhere((s) => s.id == source.id);
+    // Rien de changé : aucune mise à jour, donc aucun rechargement en cascade
+    // (chaînes, films, séries, guide) pendant la lecture.
+    if (i >= 0 && sameSource(list[i], source)) return;
     i >= 0 ? list[i] = source : list.add(source);
     await ref.read(sourceRepositoryProvider).saveSources(list);
     state = AsyncData(list);
@@ -74,7 +79,7 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
   Future<int> load(IptvSource source) async {
     final channels = await ref.read(sourceRepositoryProvider).fetchChannels(source);
     ref.read(channelCacheProvider)[source.id] = channels;
-    ref.invalidate(channelsProvider);
+    ref.read(channelsReloadProvider.notifier).bump();
     return channels.length;
   }
 
@@ -114,8 +119,22 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
   /// Recharge les chaînes de toutes les sources.
   void refresh() {
     ref.read(channelCacheProvider).clear();
-    ref.invalidate(channelsProvider);
+    ref.read(channelsReloadProvider.notifier).bump();
   }
+}
+
+/// Même source, mêmes réglages (identifiants compris).
+bool sameSource(IptvSource a, IptvSource b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
+/// Demande de recalcul des chaînes après un téléchargement. Passer par ce
+/// compteur évite d'invalider la liste des chaînes depuis la liste des sources,
+/// dont elle dépend (dépendance circulaire refusée par Riverpod).
+final channelsReloadProvider = NotifierProvider<ChannelsReload, int>(ChannelsReload.new);
+
+class ChannelsReload extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
 }
 
 /// Actualisation discrète : télécharge à nouveau chaque source en arrière-plan,
@@ -185,6 +204,7 @@ class ChannelsData {
 String countryFilter(String code) => 'pays:$code';
 
 final channelsProvider = FutureProvider<ChannelsData>((ref) async {
+  ref.watch(channelsReloadProvider);
   final parental = ref.watch(hideAdultProvider);
   final sources = await ref.watch(usedSourcesProvider.future);
   final hideDup = await ref.watch(hideDuplicatesProvider.future);

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'app_log.dart';
+
 /// Détecte les moments où l'écran ne répond plus (fil principal bloqué),
 /// pour les afficher dans le panneau de diagnostic du lecteur (touche I).
 class FreezeMonitor {
@@ -16,6 +18,9 @@ class FreezeMonitor {
   /// Ce que l'application faisait (page, ouverture d'une chaîne...).
   String context = '';
 
+  /// Travail de fond en cours (synchronisation, chargement...), s'il y en a un.
+  String task = '';
+
   List<String> get events => List.unmodifiable(_events);
 
   void start() {
@@ -25,9 +30,12 @@ class FreezeMonitor {
       _last = now;
       if (gap >= threshold) {
         String two(int v) => v.toString().padLeft(2, '0');
-        _events.add('${two(now.hour)}:${two(now.minute)}:${two(now.second)} bloqué ${(gap.inMilliseconds / 1000).toStringAsFixed(1)} s'
-            '${context.isEmpty ? '' : ' ($context)'}');
+        final where = [if (context.isNotEmpty) context, if (task.isNotEmpty) task].join(', ');
+        final what = 'bloqué ${(gap.inMilliseconds / 1000).toStringAsFixed(1)} s${where.isEmpty ? '' : ' ($where)'}';
+        _events.add('${two(now.hour)}:${two(now.minute)}:${two(now.second)} $what');
         if (_events.length > 10) _events.removeAt(0);
+        // Gardé aussi dans le journal exportable (Réglages) pour le diagnostic.
+        AppLog.instance.warn('Écran $what');
       }
     });
   }

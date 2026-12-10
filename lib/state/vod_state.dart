@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/freeze_monitor.dart';
 import '../data/source_repository.dart';
 import '../data/xtream_client.dart';
 import '../domain/channel.dart';
@@ -48,6 +49,7 @@ final vodCatalogProvider = FutureProvider<VodCatalog>((ref) async {
   final movies = <VodItem>[];
   final series = <VodItem>[];
   final errors = <String, String>{};
+  FreezeMonitor.instance.task = 'chargement des films et séries';
   await Future.wait(sources.map((s) async {
     final x = xtreamFor(s, repo);
     if (x == null) return;
@@ -61,6 +63,7 @@ final vodCatalogProvider = FutureProvider<VodCatalog>((ref) async {
       errors[s.name] = 'Films et séries indisponibles pour le moment.';
     }
   }));
+  FreezeMonitor.instance.task = '';
   // Films présents dans une playlist M3U (liens /movie/ ou /series/).
   for (final c in data.vod) {
     movies.add(VodItem(
