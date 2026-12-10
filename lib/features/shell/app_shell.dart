@@ -6,6 +6,7 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../update/update_banner.dart';
+import 'provider_selector.dart';
 
 /// Structure principale : menu latéral (ordinateur, TV) ou barre du bas (téléphone).
 class AppShell extends StatefulWidget {
@@ -59,7 +60,9 @@ class _AppShellState extends State<AppShell> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Logo(expanded: expanded, onToggle: () => setState(() => _expanded = !_expanded)),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
+                    ProviderSelector(expanded: expanded),
+                    const SizedBox(height: 12),
                     for (final d in destinations)
                       if (d.path != '/settings')
                         _NavItem(destination: d, selected: widget.location == d.path, expanded: expanded),
@@ -281,7 +284,9 @@ class _MobileShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final index = _items.indexWhere((e) => e.$1 == location);
     return Scaffold(
-      body: SafeArea(bottom: false, child: Column(children: [const UpdateBanner(), Expanded(child: child)])),
+      body: SafeArea(
+          bottom: false,
+          child: Column(children: [const UpdateBanner(), const ProviderSelector(compact: true), Expanded(child: child)])),
       bottomNavigationBar: NavigationBar(
         backgroundColor: AppColors.surface,
         indicatorColor: Colors.transparent,
