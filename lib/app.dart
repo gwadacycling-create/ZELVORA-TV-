@@ -10,6 +10,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/player/playback.dart';
 import 'state/cloud_state.dart';
+import 'state/provider_prefs.dart';
 import 'state/sources_state.dart';
 
 class ZelvoraApp extends ConsumerStatefulWidget {
@@ -36,6 +37,14 @@ class _ZelvoraAppState extends ConsumerState<ZelvoraApp> with WidgetsBindingObse
     });
     WidgetsBinding.instance.addObserver(this);
     _schedule(kAutoRefreshEvery);
+    // Changement de fournisseur : on coupe le flux d'un fournisseur qui n'est plus affiché.
+    ref.listenManual(usedSourcesProvider, (_, next) {
+      final ids = {for (final s in next.value ?? const []) s.id};
+      final cur = ref.read(currentChannelProvider);
+      if (next.hasValue && cur != null && !ids.contains(cur.sourceId)) {
+        ref.read(currentChannelProvider.notifier).stop();
+      }
+    });
     // Liaison au site ZELVORA TV en arrière-plan (jamais bloquante, désactivée en test).
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       Future.microtask(() => ref.read(cloudProvider.notifier).start());

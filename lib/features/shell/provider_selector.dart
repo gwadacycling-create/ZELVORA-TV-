@@ -100,6 +100,37 @@ class _ProviderSelectorState extends ConsumerState<ProviderSelector> {
         );
       },
     );
-    if (choice != null) await ref.read(providerPrefsProvider.notifier).select(choice.$1);
+    if (choice == null) return;
+    await ref.read(providerPrefsProvider.notifier).select(choice.$1);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final chosen = enabled.where((s) => s.id == choice.$1).firstOrNull;
+    final label = chosen?.displayName ?? 'Tous les fournisseurs';
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text('Chargement de « $label »…'), duration: const Duration(minutes: 2)));
+    final ChannelsData data;
+    try {
+      data = await ref.read(channelsProvider.future);
+    } catch (_) {
+      messenger.hideCurrentSnackBar();
+      return;
+    }
+    messenger.hideCurrentSnackBar();
+    if (!context.mounted) return;
+    final failed = chosen != null ? data.errors[chosen.name] : null;
+    if (failed != null || (chosen != null && data.channels.isEmpty && data.vod.isEmpty)) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          key: const Key('provider-load-error'),
+          title: Text('« $label » n’a pas pu être chargé'),
+          content: Text(failed ?? 'Ce fournisseur ne contient aucune chaîne.'),
+          actions: [FilledButton(autofocus: true, onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      );
+    } else {
+      final n = data.channels.length;
+      messenger.showSnackBar(SnackBar(content: Text('« $label » : $n chaîne${n > 1 ? 's' : ''}')));
+    }
   }
 }
