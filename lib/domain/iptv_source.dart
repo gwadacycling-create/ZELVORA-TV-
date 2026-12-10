@@ -14,6 +14,7 @@ class IptvSource {
     this.password,
     this.remoteId,
     this.active = true,
+    this.customName,
   });
 
   final String id;
@@ -35,7 +36,12 @@ class IptvSource {
   /// Playlist désactivée depuis le site : gardée mais non chargée.
   final bool active;
 
-  IptvSource copyWith({String? name, bool? active}) => IptvSource(
+  /// Nom choisi sur cet appareil (prioritaire, jamais écrasé par la synchro du site).
+  final String? customName;
+
+  String get displayName => (customName?.trim().isNotEmpty ?? false) ? customName!.trim() : name;
+
+  IptvSource copyWith({String? name, bool? active, String? Function()? customName}) => IptvSource(
         id: id,
         name: name ?? this.name,
         kind: kind,
@@ -45,6 +51,7 @@ class IptvSource {
         password: password,
         remoteId: remoteId,
         active: active ?? this.active,
+        customName: customName != null ? customName() : this.customName,
       );
 
   Map<String, dynamic> toJson() => {
@@ -57,6 +64,7 @@ class IptvSource {
         if (password != null) 'password': password,
         if (remoteId != null) 'remoteId': remoteId,
         if (!active) 'active': false,
+        if (customName != null) 'customName': customName,
       };
 
   factory IptvSource.fromJson(Map<String, dynamic> j) => IptvSource(
@@ -69,6 +77,7 @@ class IptvSource {
         password: j['password'] as String?,
         remoteId: j['remoteId'] as String?,
         active: j['active'] as bool? ?? true,
+        customName: j['customName'] as String?,
       );
 
   static String encodeList(List<IptvSource> list) => jsonEncode([for (final s in list) s.toJson()]);

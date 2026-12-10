@@ -10,6 +10,7 @@ import '../domain/iptv_source.dart';
 import '../domain/vod.dart';
 import 'parental_state.dart';
 import 'profile_state.dart';
+import 'provider_prefs.dart';
 import 'sources_state.dart';
 
 class VodCatalog {
@@ -41,7 +42,7 @@ XtreamClient? xtreamFor(IptvSource s, SourceRepository repo) {
 /// Catalogue des films et séries de toutes les sources (gardé en mémoire).
 final vodCatalogProvider = FutureProvider<VodCatalog>((ref) async {
   final parental = ref.watch(hideAdultProvider);
-  final sources = await ref.watch(sourcesProvider.future);
+  final sources = await ref.watch(usedSourcesProvider.future);
   final data = await ref.watch(channelsProvider.future);
   final repo = ref.read(sourceRepositoryProvider);
   final movies = <VodItem>[];

@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../data/source_repository.dart';
 import '../../domain/iptv_source.dart';
+import '../../state/provider_prefs.dart';
 import '../../state/sources_state.dart';
 import '../player/playback.dart';
 import '../../state/parental_state.dart';
@@ -21,6 +22,7 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sources = ref.watch(sourcesProvider);
+    final prefs = ref.watch(providerPrefsProvider).value ?? ProviderPrefs.empty;
     return PageScaffold(
       title: 'Réglages',
       children: [
@@ -36,7 +38,21 @@ class SettingsPage extends ConsumerWidget {
             const SizedBox(height: 16),
             const SiteStatus(),
             ...switch (sources) {
-              AsyncData(:final value) => [for (final s in value) _SourceTile(source: s)],
+              AsyncData(:final value) => [
+                  for (final s in prefs.sorted(value)) _SourceTile(source: s, all: value, prefs: prefs),
+                  if (value.length > 1)
+                    SwitchListTile(
+                      key: const Key('hide-duplicates'),
+                      contentPadding: EdgeInsets.zero,
+                      value: prefs.hideDuplicates,
+                      onChanged: (v) => ref.read(providerPrefsProvider.notifier).setHideDuplicates(v),
+                      title: const Text('Masquer les doublons (mode « Tous les fournisseurs »)'),
+                      subtitle: const Text(
+                          'Une chaîne est masquée seulement si un fournisseur prioritaire a le même lien, '
+                          'ou le même identifiant de guide et le même nom. Rien n’est supprimé.',
+                          style: TextStyle(color: AppColors.textSecondary)),
+                    ),
+                ],
               AsyncError() => [const Text('Impossible de lire les sources enregistrées.')],
               _ => [const LinearProgressIndicator()],
             },
@@ -94,8 +110,10 @@ class SettingsPage extends ConsumerWidget {
 }
 
 class _SourceTile extends ConsumerWidget {
-  const _SourceTile({required this.source});
+  const _SourceTile({required this.source, required this.all, required this.prefs});
   final IptvSource source;
+  final List<IptvSource> all;
+  final ProviderPrefs prefs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,7 +129,13 @@ class _SourceTile extends ConsumerWidget {
               SourceKind.xtream => Icons.dns_rounded,
             },
             color: AppColors.accent),
-        title: Text(source.name),
+        title: Text.rich(TextSpan(children: [
+          TextSpan(text: source.displayName),
+          if (prefs.defaultId == source.id)
+            const TextSpan(text: '  · par défaut', style: TextStyle(color: AppColors.accentSoft, fontSize: 13)),
+          if (prefs.disabled.contains(source.id))
+            const TextSpan(text: '  · désactivé', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+        ])),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -125,7 +149,9 @@ class _SourceTile extends ConsumerWidget {
             SubscriptionLine(source: source),
           ],
         ),
-        trailing: IconButton(
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          _SourceMenu(source: source, all: all, prefs: prefs),
+          IconButton(
           tooltip: 'Supprimer',
           icon: const Icon(Icons.delete_outline_rounded),
           onPressed: () async {
@@ -143,7 +169,70 @@ class _SourceTile extends ConsumerWidget {
             if (ok == true) await ref.read(sourcesProvider.notifier).remove(source.id);
           },
         ),
+        ]),
       ),
+    );
+  }
+}
+
+/// Gestion d'un fournisseur : défaut, priorité, activation, nom.
+class _SourceMenu extends ConsumerWidget {
+  const _SourceMenu({required this.source, required this.all, required this.prefs});
+  final IptvSource source;
+  final List<IptvSource> all;
+  final ProviderPrefs prefs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.read(providerPrefsProvider.notifier);
+    final sorted = prefs.sorted(all);
+    final i = sorted.indexWhere((s) => s.id == source.id);
+    final isDefault = prefs.defaultId == source.id;
+    final disabled = prefs.disabled.contains(source.id);
+    return PopupMenuButton<String>(
+      key: Key('source-menu-${source.id}'),
+      tooltip: 'Gérer ce fournisseur',
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: (v) async {
+        switch (v) {
+          case 'default':
+            await p.setDefault(isDefault ? null : source.id);
+          case 'up':
+            await p.move(all, source.id, -1);
+          case 'down':
+            await p.move(all, source.id, 1);
+          case 'toggle':
+            await p.setEnabled(source.id, disabled);
+          case 'rename':
+            final ctl = TextEditingController(text: source.displayName);
+            final name = await showDialog<String>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text('Renommer le fournisseur'),
+                content: TextField(
+                  key: const Key('source-rename-field'),
+                  controller: ctl,
+                  autofocus: true,
+                  decoration: InputDecoration(hintText: source.name),
+                  onSubmitted: (v) => Navigator.pop(c, v),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annuler')),
+                  FilledButton(
+                      key: const Key('source-rename-ok'), onPressed: () => Navigator.pop(c, ctl.text), child: const Text('Enregistrer')),
+                ],
+              ),
+            );
+            if (name != null) await ref.read(sourcesProvider.notifier).rename(source.id, name);
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'default', child: Text(isDefault ? 'Ne plus utiliser par défaut' : 'Utiliser par défaut')),
+        if (i > 0) const PopupMenuItem(value: 'up', child: Text('Monter (priorité)')),
+        if (i >= 0 && i < sorted.length - 1) const PopupMenuItem(value: 'down', child: Text('Descendre (priorité)')),
+        PopupMenuItem(value: 'toggle', child: Text(disabled ? 'Activer' : 'Désactiver temporairement')),
+        const PopupMenuItem(value: 'rename', child: Text('Renommer')),
+      ],
     );
   }
 }

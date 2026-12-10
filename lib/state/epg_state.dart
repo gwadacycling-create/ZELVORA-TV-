@@ -8,6 +8,7 @@ import '../data/source_repository.dart' show kIptvUserAgent;
 import '../data/xmltv.dart';
 import '../domain/channel.dart';
 import '../domain/programme.dart';
+import 'provider_prefs.dart';
 import 'sources_state.dart';
 
 /// Télécharge et lit un guide XMLTV. En dehors des tests, le travail se fait
@@ -34,7 +35,7 @@ final epgLoaderProvider = Provider<EpgLoader>(
 
 /// Guide TV de toutes les sources, rechargé toutes les 6 heures.
 final epgProvider = FutureProvider<EpgIndex>((ref) async {
-  final sources = await ref.watch(sourcesProvider.future);
+  final sources = await ref.watch(usedSourcesProvider.future);
   final data = await ref.watch(channelsProvider.future); // les adresses M3U sont connues après le chargement
   final repo = ref.read(sourceRepositoryProvider);
   final load = ref.read(epgLoaderProvider);

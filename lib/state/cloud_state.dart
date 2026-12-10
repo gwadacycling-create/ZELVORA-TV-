@@ -172,6 +172,7 @@ class CloudNotifier extends Notifier<CloudState> {
           password: xtream ? c.password : null,
           remoteId: c.playlistId,
           active: meta?.active ?? true,
+          customName: existing?.customName,
         );
         // Enregistrée chiffrée sur l'appareil AVANT de confirmer la réception
         // (le site efface alors les identifiants de son côté).

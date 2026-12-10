@@ -9,6 +9,7 @@ import '../domain/country.dart';
 import 'order_state.dart';
 import 'parental_state.dart';
 import 'profile_state.dart';
+import 'provider_prefs.dart';
 import '../domain/iptv_source.dart';
 
 final secureStoreProvider = Provider<SecureStore>((ref) => const SystemSecureStore());
@@ -77,6 +78,14 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
     return channels.length;
   }
 
+  /// Renomme une source sur cet appareil (vide = nom d'origine).
+  Future<void> rename(String id, String name) async {
+    final list = state.value ?? await future;
+    final i = list.indexWhere((s) => s.id == id);
+    if (i < 0) return;
+    await put(list[i].copyWith(customName: () => name.trim().isEmpty ? null : name.trim()));
+  }
+
   /// Applique la liste des playlists du site : renommées, (dés)activées ou supprimées.
   Future<bool> reconcileRemote(Map<String, ({String name, bool active})> remote) async {
     final list = state.value ?? await future;
@@ -112,7 +121,7 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
 /// Actualisation discrète : télécharge à nouveau chaque source en arrière-plan,
 /// sans vider l'écran. Si une source ne répond pas, l'ancienne liste est gardée.
 final silentRefreshProvider = Provider<Future<void> Function()>((ref) => () async {
-      final sources = [for (final s in ref.read(sourcesProvider).value ?? const <IptvSource>[]) if (s.active) s];
+      final sources = ref.read(usedSourcesProvider).value ?? const <IptvSource>[];
       if (sources.isEmpty) return;
       final repo = ref.read(sourceRepositoryProvider);
       final cache = ref.read(channelCacheProvider);
@@ -177,9 +186,13 @@ String countryFilter(String code) => 'pays:$code';
 
 final channelsProvider = FutureProvider<ChannelsData>((ref) async {
   final parental = ref.watch(hideAdultProvider);
-  final sources = [for (final s in await ref.watch(sourcesProvider.future)) if (s.active) s];
+  final sources = await ref.watch(usedSourcesProvider.future);
+  final hideDup = await ref.watch(hideDuplicatesProvider.future);
   final repo = ref.read(sourceRepositoryProvider);
   final cache = ref.read(channelCacheProvider);
+  // Fournisseurs non affichés : libérés de la mémoire (clés TV 32 bits).
+  final used = {for (final s in sources) s.id};
+  cache.removeWhere((id, _) => !used.contains(id));
   final all = <Channel>[];
   final errors = <String, String>{};
   await Future.wait(sources.map((s) async {
@@ -196,9 +209,17 @@ final channelsProvider = FutureProvider<ChannelsData>((ref) async {
   }));
   final vod = <Channel>[];
   final filled = sources.where((s) => (cache[s.id] ?? const []).isNotEmpty).length;
+  final seen = <String>{};
   for (final s in sources) {
     for (final c in cache[s.id] ?? const <Channel>[]) {
       if (parental && isAdultContent(c.group, c.name)) continue;
+      // Doublon fiable : même lien, ou même identifiant de guide ET même nom
+      // (jamais le nom seul). Le fournisseur prioritaire est gardé.
+      if (hideDup) {
+        final keys = duplicateKeys(c);
+        if (keys.any(seen.contains)) continue;
+        seen.addAll(keys);
+      }
       (_isVod(c.url) ? vod : all).add(c);
     }
   }
@@ -206,6 +227,15 @@ final channelsProvider = FutureProvider<ChannelsData>((ref) async {
   final sorted = filled > 1 ? await inBackground(() => Country.sortChannels(all)) : all;
   return ChannelsData(sorted, errors, vod);
 });
+
+/// Clés de doublon d'une chaîne : son lien, et « identifiant de guide + nom »
+/// quand l'identifiant existe. Deux chaînes du même nom sans autre point commun
+/// ne sont jamais considérées comme doublons.
+List<String> duplicateKeys(Channel c) {
+  final name = c.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  final id = c.tvgId?.trim().toLowerCase() ?? '';
+  return ['u:${c.url}', if (id.isNotEmpty && name.isNotEmpty) 'g:$id|$name'];
+}
 
 /// Filtre de l'écran TV en direct.
 class LiveFilter {
