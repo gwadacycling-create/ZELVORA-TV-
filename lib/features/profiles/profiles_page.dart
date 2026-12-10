@@ -118,7 +118,7 @@ class _ProfileTileState extends State<_ProfileTile> {
             width: 84,
             height: 84,
             decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.accentGradient),
-            child: Icon(profileIcon(widget.profile), size: 46, color: Colors.black),
+            child: Icon(profileIcon(widget.profile), size: 46, color: AppColors.onAccent),
           ),
           const SizedBox(height: 14),
           Text(widget.profile.name,

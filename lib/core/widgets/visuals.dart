@@ -17,14 +17,14 @@ class SunsetPainter extends CustomPainter {
     final w = size.width, h = size.height;
     final rect = Offset.zero & size;
     canvas.clipRect(rect);
-    // Ciel : nuit en haut, braise à l'horizon.
+    // Ciel : nuit en haut, lueur violette et bleue à l'horizon.
     canvas.drawRect(
       rect,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF1E1420), Color(0xFF5A2A1C), Color(0xFFC8612A), Color(0xFFFFB25C)],
+          colors: [Color(0xFF0D0A1A), Color(0xFF190931), Color(0xFF4A2A9E), Color(0xFF3065F3)],
           stops: [0, 0.32, 0.56, 0.72],
         ).createShader(rect),
     );
@@ -35,9 +35,9 @@ class SunsetPainter extends CustomPainter {
       h * 1.1,
       Paint()
         ..shader = RadialGradient(colors: [
-          const Color(0xFFFFE3B0),
-          const Color(0xFFFFA040).withValues(alpha: 0.55),
-          const Color(0xFFFF7A00).withValues(alpha: 0.0),
+          const Color(0xFFD9CCFF),
+          const Color(0xFF9270F5).withValues(alpha: 0.55),
+          const Color(0xFF8545F2).withValues(alpha: 0.0),
         ], stops: const [0, 0.18, 1]).createShader(Rect.fromCircle(center: sun, radius: h * 1.1)),
     );
     // Nuages étirés éclairés par le soleil.
@@ -49,7 +49,7 @@ class SunsetPainter extends CustomPainter {
       canvas.drawOval(
         Rect.fromCenter(center: Offset(cx, cy), width: cw, height: h * 0.035),
         Paint()
-          ..color = const Color(0xFFFFB070).withValues(alpha: 0.10 + rnd.nextDouble() * 0.12)
+          ..color = const Color(0xFFB59CFF).withValues(alpha: 0.10 + rnd.nextDouble() * 0.12)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
       );
     }
@@ -98,15 +98,15 @@ class SunsetPainter extends CustomPainter {
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.transparent, const Color(0xFFFFC890).withValues(alpha: haze), Colors.transparent],
+              colors: [Colors.transparent, const Color(0xFFA8B8FF).withValues(alpha: haze), Colors.transparent],
             ).createShader(Rect.fromLTWH(0, h * base - h * 0.05, w, h * 0.12)),
         );
       }
     }
 
-    ridge(0.66, 0.42, 3.4, 1.2, const Color(0xFF8E5A52), const Color(0xFF3A2026), rim: const Color(0xFFFFE6C8), haze: 0.18);
-    ridge(0.80, 0.26, 4.6, 2.6, const Color(0xFF3E2426), const Color(0xFF1A1114), rim: const Color(0xFFFFB066));
-    ridge(0.96, 0.18, 2.8, 4.1, const Color(0xFF1C1316), const Color(0xFF0A0A0D));
+    ridge(0.66, 0.42, 3.4, 1.2, const Color(0xFF5A4590), const Color(0xFF241A3E), rim: const Color(0xFFE0D6FF), haze: 0.18);
+    ridge(0.80, 0.26, 4.6, 2.6, const Color(0xFF2A2040), const Color(0xFF130E1E), rim: const Color(0xFF9270F5));
+    ridge(0.96, 0.18, 2.8, 4.1, const Color(0xFF15101D), const Color(0xFF09090B));
   }
 
   @override
@@ -131,7 +131,7 @@ class HeroHeader extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [Color(0xF00A0A0D), Color(0x990A0A0D), Color(0x000A0A0D)],
+              colors: [Color(0xF009090B), Color(0x9909090B), Color(0x0009090B)],
               stops: [0, 0.38, 0.75],
             ),
           ),
@@ -141,7 +141,7 @@ class HeroHeader extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0x000A0A0D), Color(0x000A0A0D), AppColors.background],
+              colors: [Color(0x0009090B), Color(0x0009090B), AppColors.background],
               stops: [0, 0.55, 1],
             ),
           ),

@@ -348,7 +348,7 @@ class _AddM3uDialogState extends ConsumerState<AddM3uDialog> {
         FilledButton(
           onPressed: _legal && !_busy ? _submit : null,
           child: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent))
               : const Text('Ajouter'),
         ),
       ],
@@ -468,7 +468,7 @@ class _AddXtreamDialogState extends ConsumerState<AddXtreamDialog> {
         FilledButton(
           onPressed: _legal && !_busy ? _submit : null,
           child: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent))
               : const Text('Se connecter'),
         ),
       ],

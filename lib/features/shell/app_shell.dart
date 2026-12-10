@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/freeze_monitor.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/common.dart';
 import '../update/update_banner.dart';
 
 /// Structure principale : menu latéral (ordinateur, TV) ou barre du bas (téléphone).
@@ -113,7 +114,7 @@ class _SwooshPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF141417), Color(0xFF0E0E11)],
+          colors: [Color(0xFF130E16), AppColors.sidebar],
         ).createShader(rect),
     );
     final h = size.height, w = size.width;
@@ -125,10 +126,10 @@ class _SwooshPainter extends CustomPainter {
         ..shader = RadialGradient(
           center: Alignment.bottomLeft,
           radius: 1.2,
-          colors: [const Color(0xFFFF7A00).withValues(alpha: 0.22), Colors.transparent],
+          colors: [AppColors.accent.withValues(alpha: 0.22), Colors.transparent],
         ).createShader(glowRect),
     );
-    // Deux courbes lumineuses fines (vague orange).
+    // Deux courbes lumineuses fines (vague violette).
     for (final (dy, alpha, width) in [(0.0, 0.95, 2.4), (0.035, 0.45, 1.4)]) {
       final path = Path()
         ..moveTo(-10, h * (0.99 - dy))
@@ -138,7 +139,7 @@ class _SwooshPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = width * 4
-          ..color = const Color(0xFFFF7A00).withValues(alpha: alpha * 0.35)
+          ..color = AppColors.accent.withValues(alpha: alpha * 0.35)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
       );
       canvas.drawPath(
@@ -147,8 +148,8 @@ class _SwooshPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = width
           ..shader = LinearGradient(colors: [
-            const Color(0xFFFFA940).withValues(alpha: alpha),
-            const Color(0xFFFF7A00).withValues(alpha: alpha * 0.2),
+            AppColors.accentSoft.withValues(alpha: alpha),
+            AppColors.accentEnd.withValues(alpha: alpha * 0.2),
           ]).createShader(Rect.fromLTWH(0, h * 0.6, w, h * 0.4)),
       );
     }
@@ -173,21 +174,7 @@ class _Logo extends StatelessWidget {
           InkWell(
             onTap: onToggle,
             borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF7A00), Color(0xFFFFA940)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: AppColors.glow(0.35),
-              ),
-              alignment: Alignment.center,
-              child: const Text('Z', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.black)),
-            ),
+            child: const ZelvoraLogo(size: 46, glow: true),
           ),
           if (expanded) ...[
             const SizedBox(width: 14),

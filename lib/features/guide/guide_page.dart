@@ -224,7 +224,7 @@ class _GuidePageState extends ConsumerState<GuidePage> {
                                     decoration:
                                         BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(12)),
                                     child: Text(_hhmm(now),
-                                        style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.black)),
+                                        style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.onAccent)),
                                   ),
                                 ),
                                 Expanded(child: Container(width: 2, color: AppColors.accent)),
@@ -475,7 +475,7 @@ class _ProgrammeRow extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   alignment: Alignment.centerLeft,
                   decoration: BoxDecoration(
-                    color: live ? const Color(0xFF2A1F14) : AppColors.surfaceHigh.withValues(alpha: 0.7),
+                    color: live ? const Color(0xFF211735) : AppColors.surfaceHigh.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isSel ? AppColors.accent : (live ? AppColors.accent.withValues(alpha: 0.35) : Colors.transparent),
