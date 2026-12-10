@@ -145,6 +145,8 @@ class _SourceTile extends ConsumerWidget {
               '${source.remoteId != null ? ' · depuis le site' : ''}${source.active ? '' : ' · désactivée sur le site'}',
               style: const TextStyle(color: AppColors.textSecondary),
             ),
+            if (ref.watch(channelsProvider).value?.errors[source.name] case final err?)
+              Text('Chargement impossible : $err', style: const TextStyle(color: AppColors.live, fontSize: 13)),
             const SizedBox(height: 4),
             SubscriptionLine(source: source),
           ],
