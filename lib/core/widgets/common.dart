@@ -162,3 +162,36 @@ class PosterRow extends StatelessWidget {
     );
   }
 }
+
+/// Logo officiel : carré sombre arrondi, bordure blanche, Z en dégradé violet → bleu.
+class ZelvoraLogo extends StatelessWidget {
+  const ZelvoraLogo({super.key, required this.size, this.radius = 0.26, this.glow = false});
+  final double size;
+  final double radius;
+  final bool glow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(size * radius),
+        border: Border.all(color: Colors.white, width: (size * 0.045).clamp(1.5, 24.0)),
+        boxShadow: glow ? AppColors.glow(0.35) : null,
+      ),
+      alignment: Alignment.center,
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => const LinearGradient(
+          colors: [AppColors.accent, AppColors.accentEnd],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(r),
+        child: Text('Z',
+            style: TextStyle(fontSize: size * 0.58, fontWeight: FontWeight.w900, color: Colors.white, height: 1)),
+      ),
+    );
+  }
+}

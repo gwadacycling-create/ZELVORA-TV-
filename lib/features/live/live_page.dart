@@ -94,7 +94,7 @@ class _ErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xEE1A120C),
+        color: const Color(0xEE160F1F),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
       ),
@@ -475,7 +475,7 @@ class _OrganizeRow extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.only(left: 2, right: 4),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF1E1812) : const Color(0xE616161B),
+          color: selected ? const Color(0xFF1B1426) : const Color(0xE616161B),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: selected ? AppColors.accent : AppColors.border, width: selected ? 2 : 1),
         ),
@@ -571,7 +571,7 @@ class _CategoryCardState extends State<_CategoryCard> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           gradient: sel
-              ? LinearGradient(colors: [AppColors.accent.withValues(alpha: 0.95), const Color(0xFFFFA940).withValues(alpha: 0.85)])
+              ? LinearGradient(colors: [AppColors.accent.withValues(alpha: 0.95), AppColors.accentEnd.withValues(alpha: 0.85)])
               : null,
           color: sel ? null : (_active ? AppColors.surfaceHigh : const Color(0xE616161B)),
           borderRadius: BorderRadius.circular(12),
@@ -982,7 +982,7 @@ class _ChannelTileState extends State<ChannelTile> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: widget.playing ? const Color(0xFF1E1812) : const Color(0xE616161B),
+          color: widget.playing ? const Color(0xFF1B1426) : const Color(0xE616161B),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: hl ? AppColors.accent : AppColors.border, width: hl ? 2 : 1),
           boxShadow: widget.playing ? AppColors.glow(0.35) : null,

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:zelvora_tv/core/theme/app_theme.dart';
 import 'package:zelvora_tv/core/widgets/visuals.dart';
+import 'package:zelvora_tv/core/widgets/common.dart';
 
 import '../test/helpers.dart';
 
@@ -62,16 +63,7 @@ class Logo extends StatelessWidget {
   final double size;
   final double radius;
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFFF7A00), Color(0xFFFFA940)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-          borderRadius: BorderRadius.circular(size * radius),
-        ),
-        alignment: Alignment.center,
-        child: Text('Z', style: TextStyle(fontSize: size * 0.62, fontWeight: FontWeight.w900, color: Colors.black, height: 1)),
-      );
+  Widget build(BuildContext context) => ZelvoraLogo(size: size, radius: radius);
 }
 
 Widget banner(double w, double h, {bool tagline = true}) => MaterialApp(
@@ -207,23 +199,25 @@ void androidLauncher() {
     });
   }
 
-  const gradient = LinearGradient(colors: [Color(0xFFFF7A00), Color(0xFFFFA940)], begin: Alignment.topLeft, end: Alignment.bottomRight);
   for (final (dir, px) in [('mdpi', 108.0), ('hdpi', 162.0), ('xhdpi', 216.0), ('xxhdpi', 324.0), ('xxxhdpi', 432.0)]) {
     testWidgets('icône adaptative $dir', (tester) async {
-      // Calque de fond : le dégradé orange du logo.
-      await render(tester, const DecoratedBox(decoration: BoxDecoration(gradient: gradient)), Size(px, px),
+      // Calque de fond : le noir de l'app.
+      await render(tester, const ColoredBox(color: AppColors.background), Size(px, px),
           '$res/mipmap-$dir/ic_launcher_background.png');
-      // Calque avant : le Z noir, dans la zone sûre (66/108).
-      await render(
-          tester,
-          Center(
-            child: Text('Z',
-                style: TextStyle(fontSize: px * 0.42, fontWeight: FontWeight.w900, color: Colors.black, height: 1)),
-          ),
-          Size(px, px),
+      // Calque avant : le logo officiel, dans la zone sûre (66/108).
+      await render(tester, Center(child: Logo(size: px * 0.54, radius: 0.24)), Size(px, px),
           '$res/mipmap-$dir/ic_launcher_foreground.png');
+      // Icône classique (anciens lanceurs, écran de démarrage).
+      final legacy = px * 4 / 9;
+      await render(tester, Center(child: Logo(size: legacy * 0.92)), Size(legacy, legacy),
+          '$res/mipmap-$dir/ic_launcher.png');
     });
   }
+  testWidgets('icône Windows', (tester) async {
+    for (final px in [16.0, 24.0, 32.0, 48.0, 64.0, 128.0, 256.0]) {
+      await render(tester, Center(child: Logo(size: px, radius: 0.22)), Size(px, px), '${Directory.systemTemp.path}/zelvora-ico/$px.png');
+    }
+  });
   for (final (dir, w) in [('xhdpi', 320.0), ('xxhdpi', 480.0), ('xxxhdpi', 640.0)]) {
     testWidgets('bannière TV $dir', (tester) async {
       final h = w * 9 / 16;

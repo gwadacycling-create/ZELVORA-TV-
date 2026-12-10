@@ -1,25 +1,28 @@
 import 'package:flutter/material.dart';
 
-/// Identité visuelle ZELVORA : fond nuit profond, accent ambre/corail.
+/// Identité visuelle ZELVORA : noir premium, violet et bleu électrique.
 class AppColors {
-  static const background = Color(0xFF0A0A0D);
-  static const sidebar = Color(0xFF111114);
-  static const surface = Color(0xFF16161B);
-  static const surfaceHigh = Color(0xFF202027);
-  static const border = Color(0xFF2B2B33);
-  static const accent = Color(0xFFFF8C1A);
-  static const accentSoft = Color(0xFFFFB25C);
+  static const background = Color(0xFF09090B);
+  static const sidebar = Color(0xFF100C12);
+  static const surface = Color(0xFF131018);
+  static const surfaceHigh = Color(0xFF1E1926);
+  static const border = Color(0xFF292333);
+  static const accent = Color(0xFF8545F2); // violet principal
+  static const accentEnd = Color(0xFF3065F3); // bleu électrique
+  static const accentSoft = Color(0xFF9270F5); // violet clair
+  static const accentDeep = Color(0xFF190931); // violet profond
+  static const onAccent = Colors.white;
   static const live = Color(0xFFFF3B30);
-  static const textPrimary = Color(0xFFF5F5F7);
-  static const textSecondary = Color(0xFFA1A1AA);
+  static const textPrimary = Color(0xFFF9F8FB);
+  static const textSecondary = Color(0xFF9D9AA5);
 
   static const accentGradient = LinearGradient(
-    colors: [Color(0xFFFF7A00), Color(0xFFFFA940)],
+    colors: [accent, accentEnd],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
-  /// Ombre lumineuse orange des éléments sélectionnés.
+  /// Ombre lumineuse violette des éléments sélectionnés.
   static List<BoxShadow> glow([double opacity = 0.45]) => [
         BoxShadow(color: accent.withValues(alpha: opacity), blurRadius: 18, spreadRadius: -2),
       ];
@@ -46,6 +49,8 @@ class AppTheme {
         seedColor: AppColors.accent,
         brightness: Brightness.dark,
         primary: AppColors.accent,
+        onPrimary: AppColors.onAccent,
+        secondary: AppColors.accentEnd,
         surface: AppColors.surface,
       ),
       scaffoldBackgroundColor: AppColors.background,
@@ -60,7 +65,7 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accent,
-          foregroundColor: Colors.black,
+          foregroundColor: AppColors.onAccent,
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
