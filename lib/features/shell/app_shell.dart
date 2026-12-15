@@ -5,6 +5,7 @@ import '../../core/freeze_monitor.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/visuals.dart';
 import '../update/update_banner.dart';
 import 'provider_selector.dart';
 
@@ -103,7 +104,7 @@ class _SidebarBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _SwooshPainter());
+    return StaticPaint(painter: _SwooshPainter());
   }
 }
 

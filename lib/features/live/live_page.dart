@@ -136,7 +136,7 @@ class _LiveLayout extends ConsumerWidget {
             ),
           if (showPreview) ...[
             const SizedBox(width: 22),
-            const Expanded(child: _Preview()),
+            const Expanded(child: RepaintBoundary(child: _Preview())),
           ],
         ],
       );

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -125,7 +126,7 @@ class HeroHeader extends StatelessWidget {
     return SizedBox(
       height: height,
       child: Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: SunsetPainter(sunX: sunX)),
+        StaticPaint(painter: SunsetPainter(sunX: sunX)),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -266,4 +267,74 @@ IconData categoryIcon(String name) {
   if (has(['divert', 'entertain', 'variét'])) return Icons.theater_comedy_outlined;
   if (has(['religi'])) return Icons.church_outlined;
   return Icons.tv_rounded;
+}
+
+
+/// Décor fixe dessiné une seule fois en image, puis simplement affiché.
+/// Sans cela, chaque image de la vidéo (25 à 60 par seconde) obligeait la
+/// carte graphique à redessiner tous les flous du décor : en grande fenêtre,
+/// où l'aperçu vidéo s'affiche, l'écran prenait plusieurs secondes de retard.
+/// Le rendu est identique, pixel pour pixel.
+class StaticPaint extends StatefulWidget {
+  const StaticPaint({super.key, required this.painter});
+  final CustomPainter painter;
+
+  @override
+  State<StaticPaint> createState() => _StaticPaintState();
+}
+
+class _StaticPaintState extends State<StaticPaint> {
+  ui.Image? _image;
+  Size? _size;
+  double _dpr = 1;
+  int _job = 0;
+
+  void _render(Size size, double dpr) {
+    _size = size;
+    _dpr = dpr;
+    final job = ++_job;
+    final w = (size.width * dpr).ceil(), h = (size.height * dpr).ceil();
+    if (w <= 0 || h <= 0) return;
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec)..scale(dpr);
+    widget.painter.paint(canvas, size);
+    final picture = rec.endRecording();
+    picture.toImage(w, h).then((img) {
+      picture.dispose();
+      if (!mounted || job != _job) return img.dispose();
+      setState(() {
+        _image?.dispose();
+        _image = img;
+      });
+    });
+  }
+
+  @override
+  void didUpdateWidget(StaticPaint old) {
+    super.didUpdateWidget(old);
+    if (widget.painter.shouldRepaint(old.painter)) _size = null;
+  }
+
+  @override
+  void dispose() {
+    _job++;
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(builder: (context, box) {
+      final size = box.biggest;
+      final stale = _size != size || _dpr != dpr;
+      if (stale) _render(size, dpr);
+      final img = _image;
+      return RepaintBoundary(
+        child: img == null || stale
+            ? CustomPaint(painter: widget.painter, size: size)
+            : RawImage(image: img, width: size.width, height: size.height, fit: BoxFit.fill),
+      );
+    });
+  }
 }
