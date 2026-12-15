@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'app.dart';
 import 'core/app_log.dart';
 import 'core/freeze_monitor.dart';
+import 'core/input_monitor.dart';
 import 'data/source_repository.dart';
 import 'features/player/playback.dart';
 import 'state/parental_state.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   AppLog.instance.install();
   MediaKit.ensureInitialized();
   FreezeMonitor.instance.start();
+  InputMonitor.instance.start();
   var compat = false;
   var volume = 100.0;
   var parental = const ParentalSettings();

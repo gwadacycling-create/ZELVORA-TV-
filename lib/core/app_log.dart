@@ -48,7 +48,7 @@ class AppLog {
       error('Erreur non gérée', e, st);
       return true; // l'application continue au lieu de se fermer
     };
-    info('Démarrage de l’application (${Platform.operatingSystem} ${Platform.operatingSystemVersion})');
+    info('Démarrage de l’application v${const String.fromEnvironment('APP_VERSION', defaultValue: '?')} (${Platform.operatingSystem} ${Platform.operatingSystemVersion})');
   }
 
   void info(String message) => _write('INFO', message);
