@@ -53,6 +53,10 @@ class SourcesNotifier extends AsyncNotifier<List<IptvSource>> {
     final list = [...(state.value ?? await future), source];
     await repo.saveSources(list);
     state = AsyncData(list);
+    // Un seul fournisseur était affiché : on affiche celui qui vient d'être
+    // ajouté, sinon ses chaînes restaient invisibles (ajout « sans effet »).
+    final prefs = ref.read(providerPrefsProvider.notifier);
+    if ((await ref.read(providerPrefsProvider.future)).selected != null) await prefs.select(source.id);
     return channels.length;
   }
 

@@ -9,6 +9,8 @@ import 'helpers.dart';
 Future<void> addPlaylist(WidgetTester tester, String url) async {
   await tester.tap(find.text('Réglages').first);
   await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text('Playlist M3U / M3U8'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Playlist M3U / M3U8'));
   await tester.pumpAndSettle();
   await tester.enterText(find.widgetWithText(TextField, 'Nom (ex. : Ma box TV)'), 'Ma playlist test');
@@ -144,9 +146,15 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Réglages').first);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Playlist M3U / M3U8'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Playlist M3U / M3U8'));
     await tester.pumpAndSettle();
-    final btn = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Ajouter'));
-    expect(btn.onPressed, isNull);
+    // Bouton toujours utilisable (télécommande) : sans la case, rien n'est ajouté et un message l'explique.
+    await tester.enterText(find.byKey(const Key('m3u-url')), 'https://example.com/playlist.m3u');
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Cochez « Je certifie'), findsOneWidget);
+    expect(find.text('Playlist ajoutée : 3 chaînes.'), findsNothing);
   });
 }

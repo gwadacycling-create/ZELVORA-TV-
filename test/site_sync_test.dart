@@ -148,6 +148,7 @@ void main() {
       expect(find.byKey(const Key('pair-code')), findsOneWidget);
       expect(find.text('A1B2C3'), findsOneWidget);
       expect(find.text(kZelvoraPairPage), findsOneWidget);
+      expect(find.byKey(const Key('open-site')), findsOneWidget);
       expect(tester.takeException(), isNull);
       // Association faite sur le site : la fenêtre le détecte et importe.
       site.linked = true;

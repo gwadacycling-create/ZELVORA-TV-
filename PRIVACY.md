@@ -26,7 +26,7 @@ Ces données ne sont jamais envoyées à ZELVORA ni à un tiers (sauf les playli
 L'application se connecte uniquement :
 
 - aux serveurs des sources que **vous** avez ajoutées (playlists, chaînes, guide TV, affiches et logos), avec les identifiants que vous avez saisis ;
-- au site officiel ZELVORA TV (https://iptv-player-subscriptions-863.hostingersite.com) : à la première ouverture, l'application enregistre l'appareil (type d'appareil, version du système et de l'application, identifiant d'appareil créé par le site) puis signale régulièrement sa présence et vérifie la licence. Si vous associez l'appareil à votre compte et ajoutez des playlists sur le site, leurs identifiants sont transmis chiffrés (HTTPS) à l'appareil, enregistrés chiffrés sur l'appareil, puis effacés du site dès la confirmation de réception. Les identifiants ne sont jamais écrits dans le journal ;
+- au site officiel ZELVORA TV (https://zelvoratv.fr) : à la première ouverture, l'application enregistre l'appareil (type d'appareil, version du système et de l'application, identifiant d'appareil créé par le site) puis signale régulièrement sa présence et vérifie la licence. Si vous associez l'appareil à votre compte et ajoutez des playlists sur le site, leurs identifiants sont transmis chiffrés (HTTPS) à l'appareil, enregistrés chiffrés sur l'appareil, puis effacés du site dès la confirmation de réception. Les identifiants ne sont jamais écrits dans le journal ;
 - pour la version Windows téléchargée hors boutique : à GitHub (api.github.com), pour vérifier si une nouvelle version existe. Aucune donnée personnelle n'est envoyée.
 
 Ces fournisseurs ont leurs propres règles de confidentialité, sur lesquelles nous n'avons aucun contrôle.
