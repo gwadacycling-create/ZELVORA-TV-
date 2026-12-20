@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 /// Site officiel et API appareil ZELVORA TV (contrat ZELVORA-TV-API.md).
-const kZelvoraSite = 'https://iptv-player-subscriptions-863.hostingersite.com';
+/// L'ancienne adresse Hostinger ne répond plus depuis le 10/12/2026 : tout passe
+/// par le domaine officiel (site et API).
+const kZelvoraSite = 'https://zelvoratv.fr';
 const kZelvoraApi = '$kZelvoraSite/api';
 
 /// Adresse publique du site, celle que l'utilisateur ouvre (liens, QR code).
-/// L'API de l'appareil reste sur l'adresse d'origine, qui fonctionne.
-const kZelvoraPublicSite = 'https://zelvoratv.fr';
+const kZelvoraPublicSite = kZelvoraSite;
 
 /// Page du site où l'utilisateur saisit l'identifiant et le code.
 const kZelvoraPairPage = '$kZelvoraPublicSite/appareils';

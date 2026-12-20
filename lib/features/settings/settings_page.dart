@@ -351,6 +351,10 @@ class _AddM3uDialogState extends ConsumerState<AddM3uDialog> {
   }
 
   Future<void> _submit() async {
+    if (!_legal) {
+      setState(() => _error = 'Cochez « Je certifie avoir le droit d’accéder à cette source » pour continuer.');
+      return;
+    }
     final location = _kind == SourceKind.m3uUrl ? _url.text.trim() : (_filePath ?? '');
     if (location.isEmpty) {
       setState(() => _error = _kind == SourceKind.m3uUrl ? 'Saisissez le lien de la playlist.' : 'Choisissez un fichier.');
@@ -414,7 +418,7 @@ class _AddM3uDialogState extends ConsumerState<AddM3uDialog> {
                     onPressed: () => setState(() => _hideUrl = !_hideUrl),
                   ),
                 ),
-                onSubmitted: (_) => _legal && !_busy ? _submit() : null,
+                onSubmitted: (_) => _busy ? null : _submit(),
               )
             else
               Row(children: [
@@ -448,7 +452,7 @@ class _AddM3uDialogState extends ConsumerState<AddM3uDialog> {
       actions: [
         TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Annuler')),
         FilledButton(
-          onPressed: _legal && !_busy ? _submit : null,
+          onPressed: _busy ? null : _submit,
           child: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent))
               : const Text('Ajouter'),
@@ -485,6 +489,10 @@ class _AddXtreamDialogState extends ConsumerState<AddXtreamDialog> {
   }
 
   Future<void> _submit() async {
+    if (!_legal) {
+      setState(() => _error = 'Cochez « Je certifie avoir le droit d’accéder à cette source » pour continuer.');
+      return;
+    }
     if (_server.text.trim().isEmpty || _user.text.trim().isEmpty || _pass.text.isEmpty) {
       setState(() => _error = 'Renseignez le serveur, l’identifiant et le mot de passe.');
       return;
@@ -547,7 +555,7 @@ class _AddXtreamDialogState extends ConsumerState<AddXtreamDialog> {
                   onPressed: () => setState(() => _hidePass = !_hidePass),
                 ),
               ),
-              onSubmitted: (_) => _legal && !_busy ? _submit() : null,
+              onSubmitted: (_) => _busy ? null : _submit(),
             ),
             const SizedBox(height: 12),
             CheckboxListTile(
@@ -568,7 +576,7 @@ class _AddXtreamDialogState extends ConsumerState<AddXtreamDialog> {
       actions: [
         TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Annuler')),
         FilledButton(
-          onPressed: _legal && !_busy ? _submit : null,
+          onPressed: _busy ? null : _submit,
           child: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent))
               : const Text('Se connecter'),

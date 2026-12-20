@@ -1,13 +1,18 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/zelvora_api.dart';
 import '../../state/cloud_state.dart';
 import 'settings_page.dart' show formatDay;
+
+/// Tests : pas d'ouverture automatique du navigateur.
+final kSitePairingTest = Platform.environment.containsKey('FLUTTER_TEST');
 
 /// Licence ZELVORA TV + synchronisation manuelle (affiché quand l'appareil est associé).
 class SiteStatus extends ConsumerWidget {
@@ -142,6 +147,16 @@ class _SitePairingDialogState extends ConsumerState<SitePairingDialog> {
     }
   }
 
+  bool _opened = false;
+
+  Future<bool> _openSite() async {
+    try {
+      return await launchUrl(Uri.parse(kZelvoraPairPage), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _newCode() async {
     _poll?.cancel();
     setState(() {
@@ -153,6 +168,12 @@ class _SitePairingDialogState extends ConsumerState<SitePairingDialog> {
       if (!mounted) return;
       setState(() => _code = c);
       _poll = Timer.periodic(_pollEvery, (_) => _check());
+      // Sur ordinateur, la page du site s'ouvre directement dans le navigateur
+      // (le code reste affiché ici). Sur TV, on garde le QR code.
+      if (!_opened && !kSitePairingTest && Platform.isWindows) {
+        _opened = true;
+        unawaited(_openSite());
+      }
     } on ZelvoraApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -264,6 +285,19 @@ class _SitePairingDialogState extends ConsumerState<SitePairingDialog> {
     final info = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('1. Sur votre téléphone ou ordinateur, ouvrez :', style: muted),
       const SelectableText(kZelvoraPairPage, style: TextStyle(color: AppColors.accentSoft, fontWeight: FontWeight.w600)),
+      TextButton.icon(
+        key: const Key('open-site'),
+        onPressed: () async {
+          final ok = await _openSite();
+          if (!ok && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Aucun navigateur disponible : ouvrez $kZelvoraPairPage sur un autre appareil.')));
+          }
+        },
+        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+        label: const Text('Ouvrir la page du site'),
+        style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: EdgeInsets.zero),
+      ),
       const SizedBox(height: 10),
       const Text('2. Choisissez « Associer par code » et saisissez :', style: muted),
       const SizedBox(height: 8),
