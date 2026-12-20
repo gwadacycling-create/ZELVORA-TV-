@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/zelvora_api.dart' show kZelvoraPublicSite;
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../data/source_repository.dart';
@@ -789,20 +790,21 @@ const kSiteUrl = 'https://gwadacycling-create.github.io/ZELVORA-TV-/';
 class _SiteLinks extends StatelessWidget {
   const _SiteLinks();
 
+  static Future<void> _open(BuildContext context, String url) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    // Pas de navigateur (fréquent sur Android TV) : on affiche l'adresse.
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ouvrez cette adresse sur un autre appareil : $url')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget link(String label, String page) => TextButton(
-          onPressed: () async {
-            final url = '$kSiteUrl$page';
-            var ok = false;
-            try {
-              ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-            } catch (_) {}
-            // Pas de navigateur (fréquent sur Android TV) : on affiche l'adresse.
-            if (!ok && context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ouvrez cette adresse sur un autre appareil : $url')));
-            }
-          },
+          onPressed: () => _open(context, '$kSiteUrl$page'),
           style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
           child: Text(label),
         );
@@ -810,7 +812,11 @@ class _SiteLinks extends StatelessWidget {
       link('Politique de confidentialité', 'confidentialite.html'),
       link('Conditions d’utilisation', 'conditions.html'),
       link('Assistance', 'assistance.html'),
-      link('Site officiel', ''),
+      TextButton(
+        onPressed: () => _open(context, kZelvoraPublicSite),
+        style: TextButton.styleFrom(foregroundColor: AppColors.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
+        child: const Text('Site officiel'),
+      ),
     ]);
   }
 }

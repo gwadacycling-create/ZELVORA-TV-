@@ -6,8 +6,12 @@ import 'package:http/http.dart' as http;
 const kZelvoraSite = 'https://iptv-player-subscriptions-863.hostingersite.com';
 const kZelvoraApi = '$kZelvoraSite/api';
 
+/// Adresse publique du site, celle que l'utilisateur ouvre (liens, QR code).
+/// L'API de l'appareil reste sur l'adresse d'origine, qui fonctionne.
+const kZelvoraPublicSite = 'https://zelvoratv.fr';
+
 /// Page du site où l'utilisateur saisit l'identifiant et le code.
-const kZelvoraPairPage = '$kZelvoraSite/appareils';
+const kZelvoraPairPage = '$kZelvoraPublicSite/appareils';
 
 /// Erreur de l'API, avec un message compréhensible (jamais d'identifiants).
 class ZelvoraApiException implements Exception {
