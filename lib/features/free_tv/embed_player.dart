@@ -85,6 +85,8 @@ class _EmbedLivePlayerState extends State<EmbedLivePlayer> {
         _emit(EmbedStatus(EmbedPhase.playing, title: title, videoId: m['videoId'] as String?, muted: m['muted'] == true));
       case 'unmuted':
         _emit(EmbedStatus(EmbedPhase.playing, title: title, videoId: m['videoId'] as String?));
+      case 'muted':
+        _emit(EmbedStatus(EmbedPhase.playing, title: title, videoId: m['videoId'] as String?, muted: true));
       case 'nolive':
         _emit(const EmbedStatus(EmbedPhase.noLive));
       case 'ended':
@@ -270,7 +272,19 @@ async function confirmPlaying(id) {
     player.mute(); player.playVideo(); muted = true;
   }
   var d = player.getVideoData();
-  send('playing', { videoId: id, title: d.title || '', muted: muted || player.isMuted() });
+  var wasMuted = muted || player.isMuted();
+  send('playing', { videoId: id, title: d.title || '', muted: wasMuted });
+  // Le son peut aussi être réactivé (ou coupé) avec les boutons du lecteur
+  // YouTube : on suit son état pour que l'indication « Son coupé » reste juste.
+  var watch = setInterval(function () {
+    if (!player) { clearInterval(watch); return; }
+    var m = player.isMuted() || player.getVolume() === 0;
+    if (m !== wasMuted) {
+      wasMuted = m;
+      var v = player.getVideoData();
+      send(m ? 'muted' : 'unmuted', { videoId: v.video_id, title: v.title || '' });
+    }
+  }, 1000);
 }
 
 async function run() {
