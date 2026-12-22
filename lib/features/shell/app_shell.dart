@@ -276,6 +276,7 @@ class _MobileShell extends StatelessWidget {
   static const _items = [
     ('/', 'Accueil', Icons.home_rounded),
     ('/live', 'Direct', Icons.live_tv_rounded),
+    ('/free-tv', 'Gratuit', Icons.connected_tv_rounded),
     ('/guide', 'Guide', Icons.calendar_view_week_rounded),
     ('/favorites', 'Favoris', Icons.favorite_rounded),
     ('/settings', 'Réglages', Icons.settings_rounded),

@@ -2,13 +2,13 @@
 
 Version officielle : https://gwadacycling-create.github.io/ZELVORA-TV-/confidentialite.html
 
-Dernière mise à jour : 9 décembre 2026
+Dernière mise à jour : 22 décembre 2026
 
 ZELVORA TV est un lecteur IPTV pour Windows, Android et Android TV. Cette page explique quelles données l'application utilise. En résumé : vos sources et réglages restent sur votre appareil. Seules les informations techniques de l'appareil, et les playlists que vous choisissez d'ajouter depuis le site officiel, transitent par le site ZELVORA TV (voir « Connexions réseau »).
 
 ## Aucun contenu fourni
 
-ZELVORA TV ne fournit, n'héberge et ne vend aucune chaîne, aucun film ni aucune série. L'application lit uniquement les sources que vous ajoutez vous-même (playlist M3U/M3U8 ou compte Xtream Codes). Vous devez avoir légalement le droit d'accéder à ces sources.
+ZELVORA TV ne fournit, n'héberge et ne vend aucune chaîne, aucun film ni aucune série. L'application lit les sources que vous ajoutez vous-même (playlist M3U/M3U8 ou compte Xtream Codes) ; vous devez avoir légalement le droit d'accéder à ces sources. La rubrique « TV gratuite » affiche uniquement les directs publiés par les chaînes elles-mêmes, dans leur lecteur officiel (par exemple YouTube), ou des flux dont la chaîne a autorisé la diffusion par écrit.
 
 ## Données enregistrées sur votre appareil
 
@@ -27,6 +27,7 @@ L'application se connecte uniquement :
 
 - aux serveurs des sources que **vous** avez ajoutées (playlists, chaînes, guide TV, affiches et logos), avec les identifiants que vous avez saisis ;
 - au site officiel ZELVORA TV (https://zelvoratv.fr) : à la première ouverture, l'application enregistre l'appareil (type d'appareil, version du système et de l'application, identifiant d'appareil créé par le site) puis signale régulièrement sa présence et vérifie la licence. Si vous associez l'appareil à votre compte et ajoutez des playlists sur le site, leurs identifiants sont transmis chiffrés (HTTPS) à l'appareil, enregistrés chiffrés sur l'appareil, puis effacés du site dès la confirmation de réception. Les identifiants ne sont jamais écrits dans le journal ;
+- rubrique « TV gratuite » : au site officiel ZELVORA TV, pour télécharger la liste des chaînes (aucune donnée personnelle) et, en cas d'erreur de lecture, pour signaler la chaîne, l'erreur, le système et la version de l'application (aucune donnée personnelle) ; et au lecteur officiel de la chaîne. Pour les directs YouTube, c'est le lecteur YouTube intégré qui est utilisé : YouTube (Google) peut alors recevoir des informations techniques (adresse IP, appareil) et enregistrer des cookies ou des données dans la vue web de l'application, selon ses propres règles. En regardant un direct YouTube, vous acceptez les Conditions d'utilisation de YouTube (https://www.youtube.com/t/terms) ; les Règles de confidentialité de Google s'appliquent (https://policies.google.com/privacy) ;
 - pour la version Windows téléchargée hors boutique : à GitHub (api.github.com), pour vérifier si une nouvelle version existe. Aucune donnée personnelle n'est envoyée.
 
 Ces fournisseurs ont leurs propres règles de confidentialité, sur lesquelles nous n'avons aucun contrôle.
@@ -34,7 +35,7 @@ Ces fournisseurs ont leurs propres règles de confidentialité, sur lesquelles n
 ## Ce que nous ne faisons pas
 
 - Aucun compte n'est nécessaire.
-- Aucune publicité, aucune mesure d'audience, aucun traceur.
+- Aucune publicité, aucune mesure d'audience, aucun traceur de la part de ZELVORA TV (le lecteur YouTube de la rubrique « TV gratuite » peut afficher les publicités de YouTube et applique les règles de Google).
 - Aucune vente ni aucun partage de données.
 
 ## Sauvegarde

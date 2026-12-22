@@ -103,7 +103,7 @@ http.Client fakeHttp([String body = samplePlaylist]) => MockClient((req) async {
     });
 
 Future<FakePlayback> pumpApp(WidgetTester tester,
-    {MemorySecureStore? store, http.Client? client, ProfilesState? profiles, Size size = const Size(1600, 1000), double dpr = 1}) async {
+    {MemorySecureStore? store, http.Client? client, ProfilesState? profiles, Size size = const Size(1600, 1000), double dpr = 1, List extraOverrides = const []}) async {
   tester.view.physicalSize = size * dpr;
   tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
@@ -119,6 +119,7 @@ Future<FakePlayback> pumpApp(WidgetTester tester,
       playbackProvider.overrideWithValue(playback),
       nativeFullscreenProvider.overrideWithValue(false),
       if (profiles != null) initialProfilesProvider.overrideWithValue(profiles),
+      ...extraOverrides,
     ],
     child: const ZelvoraApp(),
   ));

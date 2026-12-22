@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/search/search_page.dart';
 import '../../features/favorites/favorites_page.dart';
+import '../../features/free_tv/free_tv_page.dart';
+import '../../features/free_tv/free_tv_player_page.dart';
 import '../../features/guide/guide_page.dart';
 import '../../features/history/history_page.dart';
 import '../../features/home/home_page.dart';
@@ -28,6 +30,7 @@ class NavDestination {
 final destinations = <NavDestination>[
   NavDestination('/', 'Accueil', Icons.home_rounded, (_) => const HomePage()),
   NavDestination('/live', 'TV en direct', Icons.live_tv_rounded, (_) => const LivePage()),
+  NavDestination('/free-tv', 'TV gratuite', Icons.connected_tv_rounded, (_) => const FreeTvPage()),
   NavDestination('/guide', 'Guide TV', Icons.calendar_view_week_rounded, (_) => const GuidePage()),
   NavDestination('/movies', 'Films', Icons.movie_rounded, (_) => const MoviesPage()),
   NavDestination('/series', 'Séries', Icons.video_library_rounded, (_) => const SeriesPage()),
@@ -44,6 +47,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/profiles', builder: (context, state) => const ProfilesPage()),
       GoRoute(path: '/player', builder: (context, state) => const PlayerPage()),
+      GoRoute(
+        path: '/free-tv/play',
+        builder: (context, state) => FreeTvPlayerPage(
+          args: state.extra is FreeTvPlayArgs ? state.extra! as FreeTvPlayArgs : const FreeTvPlayArgs('', []),
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
