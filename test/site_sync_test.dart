@@ -132,6 +132,22 @@ void main() {
         throwsA(isA<ZelvoraApiException>().having((e) => e.unauthorized, '401', isTrue)));
   });
 
+  testWidgets('appareil inconnu du site (ancienne adresse) : nouvel identifiant puis code affiché', (tester) async {
+    await store.write('zelvora.device.uid', 'c' * 32);
+    await store.write('zelvora.device.key', 'd' * 64);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(theme: AppTheme.dark(), home: const Scaffold(body: SitePairingDialog())),
+    ));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    expect(site.registered, 1);
+    expect(store.data['zelvora.device.uid'], 'a' * 32);
+    expect(find.text('A1B2C3'), findsOneWidget);
+  });
+
   for (final size in [const Size(960, 540), const Size(412, 800)]) {
     testWidgets('fenêtre d’association lisible (${size.width.toInt()}×${size.height.toInt()})', (tester) async {
       tester.view.physicalSize = size;

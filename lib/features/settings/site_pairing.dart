@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_log.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/zelvora_api.dart';
 import '../../state/cloud_state.dart';
@@ -141,11 +142,28 @@ class _SitePairingDialogState extends ConsumerState<SitePairingDialog> {
       }
       await _newCode();
     } on ZelvoraApiException catch (e) {
+      // Identifiant d'appareil inconnu du site (par exemple créé sur l'ancienne
+      // adresse du site) : on en demande un nouveau, une seule fois, pour
+      // pouvoir afficher le code d'association.
+      if (e.unauthorized && !_autoReset) {
+        _autoReset = true;
+        AppLog.instance.info('Site ZELVORA TV : appareil inconnu, nouvel enregistrement');
+        try {
+          await cloud.resetDevice();
+          await _newCode();
+          return;
+        } on ZelvoraApiException catch (e2) {
+          if (mounted) setState(() => _error = e2.message);
+          return;
+        }
+      }
       if (mounted) setState(() => _error = e.unauthorized ? '${e.message} Vous pouvez réinitialiser l’appareil.' : e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  bool _autoReset = false;
 
   bool _opened = false;
 
