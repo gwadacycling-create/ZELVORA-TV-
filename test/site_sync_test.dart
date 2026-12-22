@@ -175,4 +175,31 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('appareil associé à un autre compte : « Associer à un autre compte » donne un nouveau code', (tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    site.linked = true;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(theme: AppTheme.dark(), home: const Scaffold(body: SitePairingDialog())),
+    ));
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    expect(find.text('Appareil associé à votre compte.'), findsOneWidget);
+    site.linked = false; // le nouvel identifiant n'est associé à aucun compte
+    await tester.tap(find.byKey(const Key('pair-relink')));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    expect(site.registered, 2);
+    expect(find.text('A1B2C3'), findsOneWidget);
+    expect(find.text('Appareil associé à votre compte.'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

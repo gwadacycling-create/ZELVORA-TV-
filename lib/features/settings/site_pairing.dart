@@ -232,7 +232,14 @@ class _SitePairingDialogState extends ConsumerState<SitePairingDialog> {
   }
 
   Future<void> _reset() async {
-    setState(() => _loading = true);
+    _poll?.cancel();
+    setState(() {
+      _loading = true;
+      _linked = false;
+      _code = null;
+      _result = null;
+      _error = null;
+    });
     try {
       await ref.read(cloudProvider.notifier).resetDevice();
       await _begin();
@@ -257,6 +264,8 @@ class _SitePairingDialogState extends ConsumerState<SitePairingDialog> {
         if (_error != null && !_linked) TextButton(onPressed: _loading ? null : _reset, child: const Text('Réinitialiser l’appareil')),
         if (!_linked && _code != null)
           TextButton(key: const Key('pair-renew'), onPressed: _loading ? null : _newCode, child: const Text('Nouveau code')),
+        if (_linked)
+          TextButton(key: const Key('pair-relink'), onPressed: _loading ? null : _reset, child: const Text('Associer à un autre compte')),
         if (_linked)
           TextButton(onPressed: _loading ? null : _onLinked, child: const Text('Synchroniser à nouveau')),
         FilledButton(
