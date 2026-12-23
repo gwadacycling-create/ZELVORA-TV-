@@ -89,10 +89,19 @@ void main() {
     expect(XtreamClient.normalizeServer('https://tv.test/').toString(), 'https://tv.test');
     expect(XtreamClient.normalizeServer('http://tv.test:8080/get.php?username=a&password=b').toString(), 'http://tv.test:8080');
     expect(() => XtreamClient.normalizeServer('ftp://x'), throwsA(isA<XtreamException>()));
+    expect(XtreamClient.normalizeServer(' http://tv.test.\ncc ').toString(), 'http://tv.test.cc');
   });
+
 
   IptvSource src({String user = 'demo', String pass = 'secret'}) => IptvSource(
       id: 'x1', name: 'Xt', kind: SourceKind.xtream, location: 'tv.test:8080', addedAt: DateTime(2026), username: user, password: pass);
+
+  test('espaces copiés autour de l’identifiant et du mot de passe ignorés', () async {
+    final repo = SourceRepository(store: MemorySecureStore(), client: fakeXtream());
+    final list = await repo.fetchChannels(src(user: ' demo\t', pass: 'secret \n'));
+    expect(list, hasLength(2));
+    expect(list[0].url, 'http://tv.test:8080/live/demo/secret/101.ts');
+  });
 
   test('chaînes, catégories, logos et liens de lecture', () async {
     final repo = SourceRepository(store: MemorySecureStore(), client: fakeXtream());

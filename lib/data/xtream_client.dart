@@ -56,8 +56,12 @@ int? serverUtcOffset(dynamic serverInfo) {
 
 /// Client de l'API Xtream Codes (player_api.php).
 class XtreamClient {
-  XtreamClient({required String server, required this.username, required this.password, required this.httpClient, required this.userAgent})
-      : base = normalizeServer(server);
+  /// Les espaces et retours à la ligne copiés autour des identifiants
+  /// (fréquents depuis une page web) sont retirés.
+  XtreamClient({required String server, required String username, required String password, required this.httpClient, required this.userAgent})
+      : base = normalizeServer(server),
+        username = username.trim(),
+        password = password.trim();
 
   final Uri base;
   final String username;
@@ -68,7 +72,7 @@ class XtreamClient {
   /// Accepte « exemple.com:8080 », « http://exemple.com:8080/ » ou un lien
   /// complet « .../get.php?username=... » et garde seulement l'adresse du serveur.
   static Uri normalizeServer(String input) {
-    var s = input.trim();
+    var s = input.replaceAll(RegExp(r'\s'), '');
     if (!s.contains('://')) s = 'http://$s';
     final u = Uri.tryParse(s);
     if (u == null || u.host.isEmpty || !(u.isScheme('http') || u.isScheme('https'))) {
