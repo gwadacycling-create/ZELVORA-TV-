@@ -94,7 +94,9 @@ class SettingsPage extends ConsumerWidget {
           title: 'À propos',
           children: [
             Text(
-              'ZELVORA TV est un lecteur : il ne fournit aucune chaîne, aucun film ni aucune série. '
+              'ZELVORA TV est un lecteur : il n’héberge et ne vend aucune chaîne, aucun film ni aucune série. '
+              'La rubrique « TV gratuite » affiche seulement les directs publiés par les chaînes elles-mêmes dans leur lecteur officiel (YouTube), '
+              'ou autorisés par écrit par la chaîne. '
               'Vous ajoutez vos propres sources (playlist M3U ou compte Xtream Codes), auxquelles vous devez avoir légalement accès. '
               'Vos identifiants restent chiffrés sur cet appareil et ne sont envoyés qu’à votre fournisseur. '
               'Les playlists ajoutées depuis le site officiel transitent par lui, chiffrées, puis y sont effacées dès leur réception.',

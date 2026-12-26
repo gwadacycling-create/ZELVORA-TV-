@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:zelvora_tv/state/free_tv_state.dart';
 
 import 'helpers.dart';
 
@@ -18,7 +21,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('legal-notice')), 300,
         scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
-    expect(find.textContaining('ne fournit aucune chaîne'), findsWidgets);
+    expect(find.textContaining('n’héberge et ne vend aucune chaîne'), findsWidgets);
+    expect(find.textContaining('TV gratuite'), findsWidgets);
     expect(find.text('Politique de confidentialité'), findsOneWidget);
     expect(find.text('Conditions d’utilisation'), findsOneWidget);
     expect(find.text('Assistance'), findsOneWidget);
@@ -36,7 +40,9 @@ void main() {
           }
         }
       });
-      await pumpApp(tester, size: size, dpr: dpr);
+      await pumpApp(tester, size: size, dpr: dpr, extraOverrides: [
+        freeTvApiProvider.overrideWithValue(FreeTvApi(client: MockClient((_) async => http.Response('', 404)))),
+      ]);
       Future<void> go(String path) async {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         await tester.pumpAndSettle();
@@ -50,7 +56,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ajouter'));
       await tester.pumpAndSettle();
-      for (final path in ['/', '/live', '/guide', '/settings']) {
+      for (final path in ['/', '/live', '/free-tv', '/guide', '/settings']) {
         await go(path);
         final e = tester.takeException();
         expect(e, isNull, reason: path);
